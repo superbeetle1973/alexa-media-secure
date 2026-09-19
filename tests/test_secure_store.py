@@ -47,7 +47,12 @@ async def test_save_persists_only_known_keys():
     )
     payload = backing.async_save.call_args.args[0]
     assert "password" not in payload
-    assert set(payload) == set(CREDENTIAL_KEYS) | {"pending_validation"}
+    assert set(payload) == set(CREDENTIAL_KEYS) | {
+        "pending_validation",
+        "owner_entry_id",
+        "created_at",
+        "revision",
+    }
     assert payload["pending_validation"] is True
 
 

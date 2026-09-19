@@ -11,7 +11,9 @@
       "paste_required": "Paste the full redirect URL from your browser.",
       "paste_invalid": "That URL is not a valid Amazon maplanding redirect for this region.",
       "register_failed": "Device registration failed (the code may have expired). Restart the login and paste the URL within ~5 minutes.",
-      "try_again": "Could not reach Amazon to verify the new login. Check your connection and try again."
+      "storage_failed": "The login was verified, but Home Assistant could not save its credentials. Check storage availability and retry.",
+      "unload_failed": "Home Assistant could not unload the existing Alexa connection. Retry after resolving the unload error.",
+      "try_again": "Could not reach Amazon to verify the login. Retry verification; you do not need to sign in again."
     },
     "step": {
       "user": {
@@ -27,7 +29,7 @@
         },
         "data_description": {
           "debug": "Enables very verbose, trace-level logging for advanced troubleshooting.\nNot recommended for normal operation due to increased log volume.\nEnsure logger levels are set to DEBUG for full output.",
-          "email": "Only used as a label and to confirm the region — your password is never entered here."
+          "email": "The email address associated with your Amazon account."
         },
         "description": "Enter your Amazon account email and region. You will log in on Amazon's own page in the next step; no password or Authenticator key is entered in Home Assistant.",
         "title": "Alexa Media Player - Account"
@@ -38,6 +40,10 @@
         },
         "description": "1. Open this URL in your browser and log in to Amazon:\n\n{url}\n\n2. After login you land on a blank/error page at /ap/maplanding — that is expected.\n3. Copy the FULL address-bar URL and paste it below (it expires in ~5 minutes).",
         "title": "Alexa Media Player - Complete Login ({email})"
+      },
+      "verify": {
+        "title": "Verify Alexa Login ({email})",
+        "description": "Amazon device registration succeeded. Click Submit to retry verifying your credentials with Amazon."
       }
     }
   },
@@ -169,6 +175,30 @@
         }
       },
       "name": "Update Last Called Sensor"
+    },
+    "amazon_kids_enable": {
+      "name": "Enable Amazon Kids",
+      "description": "Turns on Amazon Kids (child mode) for an Echo by assigning it to a child profile.",
+      "fields": {
+        "entity_id": {
+          "name": "Select media player:",
+          "description": "Echo device to enable Amazon Kids on"
+        },
+        "child": {
+          "name": "Child",
+          "description": "Child profile to assign (first name or directedId)"
+        }
+      }
+    },
+    "amazon_kids_disable": {
+      "name": "Disable Amazon Kids",
+      "description": "Turns off Amazon Kids (child mode) for an Echo by unassigning it from any child profile.",
+      "fields": {
+        "entity_id": {
+          "name": "Select media player:",
+          "description": "Echo device to disable Amazon Kids on"
+        }
+      }
     }
   }
 }

@@ -73,6 +73,20 @@ CONF_TOTP_REGISTER = "registered"
 CONF_OAUTH = "oauth"
 CONF_SECURE = "secure_enrollment"
 CONF_PASTE_URL = "paste_url"
+CONF_CREDENTIAL_REF = "credential_ref"
+CONF_RETIRED_CREDENTIAL_REFS = "retired_credential_refs"
+CONF_ACCOUNT_ID = "amazon_customer_id"
+CONF_ACCOUNT_BINDING = "account_binding"
+CONF_LEGACY_EMAILS = "legacy_cookie_emails"
+
+BINDING_ACCOUNT_ID = "amazon_customer_id"
+BINDING_LEGACY_UNBOUND = "legacy_unbound"
+
+DATA_SECURE_AUTH = "alexa_media_secure_auth"
+
+ENROLLMENT_REQUEST_TIMEOUT = 30
+DEREGISTER_TIMEOUT = 10
+ORPHAN_CREDENTIAL_GRACE_SECONDS = 24 * 60 * 60
 DATA_LISTENER = "listener"
 
 EXCEPTION_TEMPLATE = "An exception of type {0} occurred. Arguments:\n{1!r}"

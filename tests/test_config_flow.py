@@ -335,5 +335,5 @@ class TestReauth:
 
 def test_config_version_bumped_for_migration():
     """The schema version must advance so async_migrate_entry runs."""
-    assert CONFIG_VERSION == 2
-    assert AlexaMediaFlowHandler.VERSION == 2
+    assert CONFIG_VERSION == 3
+    assert AlexaMediaFlowHandler.VERSION == 3

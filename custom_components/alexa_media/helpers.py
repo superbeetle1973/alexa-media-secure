@@ -11,6 +11,8 @@ import asyncio
 import functools
 import hashlib
 import logging
+import os
+import re
 from typing import Any, Callable, Optional, TypeVar, overload
 
 from alexapy import AlexapyLoginCloseRequested, AlexapyLoginError, hide_email
@@ -583,3 +585,99 @@ def safe_get(
         if not isinstance(result, type(default)):
             result = default
     return result
+
+
+class SecureAlexaLogin(AlexaLogin):
+    """AlexaLogin adapter for secure-enrollment-backed entries.
+
+    Suppresses persistent cookie files, avoids wiping fallback cookies on reset,
+    and binds persistent serial device identity.
+    """
+
+    def __init__(
+        self,
+        *,
+        url: str,
+        email: str,
+        outputpath: Any,
+        oauth: dict[str, Any],
+        serial: str | None = None,
+    ) -> None:
+        output_fn = outputpath if callable(outputpath) else (lambda p: os.path.join(str(outputpath), p))
+        super().__init__(
+            url=url,
+            email=email,
+            password="",
+            outputpath=output_fn,
+            debug=False,
+            oauth=oauth,
+            uuid=serial,
+        )
+        if serial:
+            self.uuid = serial
+            self.deviceid = serial.encode().hex() + "23413249564c5635564d32573831"
+
+    async def save_cookiefile(self) -> None:
+        """Secure sessions never persist cookies to disk."""
+
+    async def load_cookie(self, cookies_txt: str = "") -> dict:
+        """Secure sessions never import persisted cookies."""
+        return {}
+
+    async def delete_cookiefile(self, *args, **kwargs) -> None:
+        """Secure sessions do not delete cookie files via AlexaLogin."""
+
+    async def reset(self) -> None:
+        """Reset memory and connection state without deleting migration fallback files."""
+        await self.close()
+        self._session = None
+        self._data = None
+        self._lastreq = None
+        self.status = {}
+        self._links = {}
+        self._options = {}
+        self._site = None
+        self._create_session()
+        self._close_requested = False
+
+
+class _SelectiveAlexapyLogFilter(logging.Filter):
+    """Filter that suppresses DEBUG logs from sensitive auth modules and scrubs credentials."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        # Suppress DEBUG and INFO records from alexalogin and alexahttp2
+        if record.name in ("alexapy.alexalogin", "alexapy.alexahttp2") and record.levelno <= logging.INFO:
+            return False
+
+        # On higher level records, scrub sensitive keys from msg if string
+        if isinstance(record.msg, str):
+            for sensitive in ("access_token", "refresh_token", "authorization_code", "Set-Cookie", "Cookie"):
+                if sensitive in record.msg:
+                    record.msg = re.sub(
+                        rf"{sensitive}['\"]?\s*[:=]\s*['\"]?[^'\s,;]+",
+                        f"{sensitive}=<REDACTED>",
+                        record.msg,
+                        flags=re.IGNORECASE,
+                    )
+        return True
+
+
+_ALEXAPY_LOG_FILTER = _SelectiveAlexapyLogFilter()
+_ALEXAPY_LOGGERS = (
+    "alexapy",
+    "alexapy.alexalogin",
+    "alexapy.alexaapi",
+    "alexapy.alexahttp2",
+    "alexapy.alexawebsocket",
+    "alexapy.alexaproxy",
+    "alexapy.helpers",
+    "alexapy.secureauth",
+)
+
+
+def install_alexapy_logging_guard() -> None:
+    """Install the selective logging filter on all alexapy loggers idempotently."""
+    for name in _ALEXAPY_LOGGERS:
+        logger = logging.getLogger(name)
+        if _ALEXAPY_LOG_FILTER not in logger.filters:
+            logger.addFilter(_ALEXAPY_LOG_FILTER)

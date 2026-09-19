@@ -41,7 +41,7 @@ async def test_migrate_copies_tokens_and_keeps_legacy():
     # Entry marked secure and version bumped, but legacy secrets NOT yet removed.
     update_kwargs = hass.config_entries.async_update_entry.call_args.kwargs
     assert update_kwargs["data"][CONF_SECURE] is True
-    assert update_kwargs["version"] == 2
+    assert update_kwargs["version"] == 3
     assert update_kwargs["data"]["password"] == "secret"
 
 
@@ -50,19 +50,28 @@ async def test_migrate_without_token_marks_secure_for_reauth():
     hass = MagicMock()
     hass.config_entries.async_update_entry = MagicMock()
     entry = _entry(data={"email": "user@example.com", "url": "amazon.com"})
-    with patch("custom_components.alexa_media.SecureCredentialStore") as store_cls:
-        assert await async_migrate_entry(hass, entry) is True
-        store_cls.assert_not_called()
+    assert await async_migrate_entry(hass, entry) is True
     update_kwargs = hass.config_entries.async_update_entry.call_args.kwargs
     assert update_kwargs["data"][CONF_SECURE] is True
-    assert update_kwargs["version"] == 2
+    assert update_kwargs["version"] == 3
+
+
+@pytest.mark.asyncio
+async def test_migrate_v2_to_v3():
+    hass = MagicMock()
+    hass.config_entries.async_update_entry = MagicMock()
+    entry = _entry(version=2, data={"email": "user@example.com", "url": "amazon.com", CONF_SECURE: True})
+    assert await async_migrate_entry(hass, entry) is True
+    update_kwargs = hass.config_entries.async_update_entry.call_args.kwargs
+    assert update_kwargs["version"] == 3
+    assert update_kwargs["data"]["credential_ref"] == "entry123"
 
 
 @pytest.mark.asyncio
 async def test_migrate_noop_when_current_version():
     hass = MagicMock()
     hass.config_entries.async_update_entry = MagicMock()
-    entry = _entry(version=2)
+    entry = _entry(version=3)
     assert await async_migrate_entry(hass, entry) is True
     hass.config_entries.async_update_entry.assert_not_called()
 

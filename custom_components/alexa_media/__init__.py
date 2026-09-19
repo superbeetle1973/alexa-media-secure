@@ -57,21 +57,29 @@ from homeassistant.helpers.issue_registry import IssueSeverity, async_create_iss
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt, slugify
+from uuid import uuid4
 import voluptuous as vol
 
 from .alexa_entity import AlexaEntityData, get_entity_data, parse_alexa_entities
 from .config_flow import CONFIG_VERSION, in_progress_instances
 from .const import (
     ALEXA_COMPONENTS,
+    BINDING_ACCOUNT_ID,
+    BINDING_LEGACY_UNBOUND,
     CONF_ACCOUNTS,
+    CONF_ACCOUNT_BINDING,
+    CONF_ACCOUNT_ID,
+    CONF_CREDENTIAL_REF,
     CONF_DEBUG,
     CONF_EXCLUDE_DEVICES,
     CONF_EXTENDED_ENTITY_DISCOVERY,
     CONF_INCLUDE_DEVICES,
+    CONF_LEGACY_EMAILS,
     CONF_OAUTH,
     CONF_OTPSECRET,
     CONF_PUBLIC_URL,
     CONF_QUEUE_DELAY,
+    CONF_RETIRED_CREDENTIAL_REFS,
     CONF_SCAN_INTERVAL,
     CONF_SECURE,
     DATA_ALEXAMEDIA,
@@ -81,6 +89,7 @@ from .const import (
     DEFAULT_QUEUE_DELAY,
     DEFAULT_SCAN_INTERVAL,
     DEPENDENT_ALEXA_COMPONENTS,
+    DEREGISTER_TIMEOUT,
     DOMAIN,
     HTTP2_ERROR_THRESHOLD,
     ISSUE_URL,
@@ -110,11 +119,13 @@ from .const import (
 from .coordinator import AlexaMediaCoordinator
 from .exceptions import TimeoutException
 from .helpers import (
+    SecureAlexaLogin,
     _catch_login_errors,
     _existing_serials,
     alarm_just_dismissed,
     calculate_uuid,
     hide_email,
+    install_alexapy_logging_guard,
     report_relogin_required,
     safe_get,
 )
@@ -484,17 +495,24 @@ async def async_setup(hass, config):
 
 
 async def async_migrate_entry(hass, config_entry) -> bool:
-    """Migrate a legacy entry to the secure, credential-minimizing schema.
+    """Migrate an entry to the v3 secure, credential-minimizing schema.
 
-    Local, lazy, and non-destructive (RFC #3523 migration design): copy the
-    existing ``refresh_token``/``mac_dms`` into the protected store and mark the
-    entry secure, but keep the legacy secrets until the first successful
-    refresh-plus-cookie round trip commits (``_cleanup_legacy_secrets``, called
-    from ``async_setup_entry``). No Amazon request happens here, so a transient
-    outage cannot strand the entry.
+    Local, lazy, and non-destructive: copy existing credentials into the protected
+    store with an opaque reference and mark the entry secure, keeping legacy secrets
+    until the first successful login validates the store.
     """
-    if config_entry.version >= CONFIG_VERSION:
+    if config_entry.version > CONFIG_VERSION:
+        _LOGGER.error(
+            "Cannot downgrade %s from version %s to %s",
+            hide_email(config_entry.data.get(CONF_EMAIL, "")),
+            config_entry.version,
+            CONFIG_VERSION,
+        )
+        return False
+
+    if config_entry.version == CONFIG_VERSION:
         return True
+
     _LOGGER.debug(
         "Migrating %s from schema v%s to v%s",
         hide_email(config_entry.data.get(CONF_EMAIL, "")),
@@ -502,37 +520,74 @@ async def async_migrate_entry(hass, config_entry) -> bool:
         CONFIG_VERSION,
     )
     data = dict(config_entry.data)
-    oauth = data.get(CONF_OAUTH, {}) or {}
-    refresh_token = oauth.get("refresh_token")
-    if not refresh_token:
-        # Nothing to migrate to; the entry must re-enroll interactively. Mark it
-        # secure and bump the version so setup raises ConfigEntryAuthFailed and
-        # starts the paste-URL reauth flow.
+    email = data.get(CONF_EMAIL, "")
+
+    if config_entry.version == 1:
+        oauth = data.get(CONF_OAUTH, {}) or {}
+        refresh_token = oauth.get("refresh_token")
+        ref = uuid4().hex
+        if refresh_token:
+            store = SecureCredentialStore(hass, ref)
+            await store.async_save(
+                {
+                    "refresh_token": refresh_token,
+                    "mac_dms": oauth.get("mac_dms"),
+                    "serial": data.get("serial"),
+                    "customer_id": oauth.get("customer_id"),
+                    "domain": data.get(CONF_URL, "amazon.com"),
+                },
+                pending_validation=True,
+                owner_entry_id=config_entry.entry_id,
+            )
+
+        data.update(
+            {
+                CONF_SECURE: True,
+                CONF_CREDENTIAL_REF: ref,
+                CONF_RETIRED_CREDENTIAL_REFS: [],
+                CONF_ACCOUNT_ID: oauth.get("customer_id") or data.get(CONF_ACCOUNT_ID),
+                CONF_ACCOUNT_BINDING: (
+                    BINDING_ACCOUNT_ID
+                    if oauth.get("customer_id")
+                    else BINDING_LEGACY_UNBOUND
+                ),
+                CONF_LEGACY_EMAILS: [email] if email else [],
+            }
+        )
         hass.config_entries.async_update_entry(
             config_entry,
-            data={**data, CONF_SECURE: True},
+            data=data,
             version=CONFIG_VERSION,
         )
         return True
-    store = SecureCredentialStore(hass, config_entry.entry_id)
-    await store.async_save(
-        {
-            "refresh_token": refresh_token,
-            "mac_dms": oauth.get("mac_dms"),
-            "serial": data.get("serial"),
-            "customer_id": oauth.get("customer_id"),
-            "domain": data.get(CONF_URL, "amazon.com"),
-        },
-        pending_validation=True,
-    )
-    # Keep legacy secrets in place until validation commits; only flip the marker
-    # and version now.
-    hass.config_entries.async_update_entry(
-        config_entry,
-        data={**data, CONF_SECURE: True},
-        version=CONFIG_VERSION,
-    )
-    return True
+
+    if config_entry.version == 2:
+        # Version 2 entries used entry.entry_id as reference if CONF_CREDENTIAL_REF was omitted
+        ref = data.get(CONF_CREDENTIAL_REF) or config_entry.entry_id
+        data.update(
+            {
+                CONF_SECURE: True,
+                CONF_CREDENTIAL_REF: ref,
+                CONF_RETIRED_CREDENTIAL_REFS: data.get(
+                    CONF_RETIRED_CREDENTIAL_REFS, []
+                ),
+                CONF_ACCOUNT_ID: data.get(CONF_ACCOUNT_ID),
+                CONF_ACCOUNT_BINDING: data.get(
+                    CONF_ACCOUNT_BINDING, BINDING_ACCOUNT_ID
+                ),
+                CONF_LEGACY_EMAILS: data.get(
+                    CONF_LEGACY_EMAILS, [email] if email else []
+                ),
+            }
+        )
+        hass.config_entries.async_update_entry(
+            config_entry,
+            data=data,
+            version=CONFIG_VERSION,
+        )
+        return True
+
+    return False
 
 
 async def _cleanup_legacy_secrets(hass, config_entry) -> None:
@@ -554,14 +609,19 @@ async def _cleanup_legacy_secrets(hass, config_entry) -> None:
             hide_email(config_entry.data.get(CONF_EMAIL, "")),
             removed,
         )
-    email = config_entry.data.get(CONF_EMAIL, "")
-    for path in _legacy_cookiefiles(hass, email):
-        if os.path.exists(path):
-            try:
-                await alexapy_delete_cookie(path)
-                _LOGGER.debug("Deleted legacy cookiefile for %s", hide_email(email))
-            except (OSError, EOFError, TypeError, AttributeError) as ex:
-                _LOGGER.debug("Could not delete legacy cookiefile: %s", ex)
+    emails = set(config_entry.data.get(CONF_LEGACY_EMAILS, []))
+    current_email = config_entry.data.get(CONF_EMAIL, "")
+    if current_email:
+        emails.add(current_email)
+
+    for email in emails:
+        for path in _legacy_cookiefiles(hass, email):
+            if os.path.exists(path):
+                try:
+                    await alexapy_delete_cookie(path)
+                    _LOGGER.debug("Deleted legacy cookiefile for %s", hide_email(email))
+                except (OSError, EOFError, TypeError, AttributeError) as ex:
+                    _LOGGER.debug("Could not delete legacy cookiefile: %s", ex)
 
 
 def _legacy_cookiefiles(hass, email: str) -> list[str]:
@@ -741,7 +801,10 @@ async def async_setup_entry(hass, config_entry):
     Legacy hass.data[DATA_ALEXAMEDIA] is maintained for backward compatibility
     during the migration period.
     """
+    install_alexapy_logging_guard()
     _boot_start = time.monotonic()
+    setup_complete = False
+    login = None
 
     async def close_alexa_media(event=None) -> None:
         """Clean up Alexa connections."""
@@ -764,6 +827,9 @@ async def async_setup_entry(hass, config_entry):
         """Relogin to Alexa."""
         if hide_email(email) == event.data.get("email"):
             _LOGGER.debug("%s: Received relogin request: %s", hide_email(email), event)
+            if secure:
+                config_entry.async_start_reauth(hass)
+                return
             login_obj: AlexaLogin = hass.data[DATA_ALEXAMEDIA]["accounts"][email].get(
                 "login_obj"
             )
@@ -884,34 +950,38 @@ async def async_setup_entry(hass, config_entry):
     # no persisted cookie file.
     secure = bool(account.get(CONF_SECURE))
     secure_store: SecureCredentialStore | None = None
-    secure_oauth: dict = account.get(CONF_OAUTH, {})
+    stored: dict[str, Any] | None = None
     if secure:
-        secure_store = SecureCredentialStore(hass, config_entry.entry_id)
+        ref = account.get(CONF_CREDENTIAL_REF) or config_entry.entry_id
+        secure_store = SecureCredentialStore(hass, ref)
         stored = await secure_store.async_load()
         if not stored or not stored.get("refresh_token"):
             raise ConfigEntryAuthFailed(
                 "No stored device credentials; interactive re-enrollment required"
             )
-        secure_oauth = {
-            "refresh_token": stored["refresh_token"],
-            "mac_dms": stored.get("mac_dms"),
-        }
-
-    login: AlexaLogin = hass.data[DATA_ALEXAMEDIA]["accounts"][email].get(
-        "login_obj",
-        AlexaLogin(
+        login = SecureAlexaLogin(
+            url=url,
+            email=email,
+            outputpath=hass.config.path,
+            oauth={
+                "refresh_token": stored["refresh_token"],
+                "mac_dms": stored.get("mac_dms") or {},
+            },
+            serial=stored.get("serial"),
+        )
+    else:
+        login = AlexaLogin(
             url=url,
             email=email,
             password=password,
             outputpath=hass.config.path,
             debug=account.get(CONF_DEBUG),
             otp_secret=account.get(CONF_OTPSECRET, ""),
-            oauth=secure_oauth,
+            oauth=account.get(CONF_OAUTH, {}),
             uuid=uuid,
             oauth_login=True,
-            persist_cookies=not secure,
-        ),
-    )
+        )
+
     hass.data[DATA_ALEXAMEDIA]["accounts"][email]["login_obj"] = login
     hass.data[DATA_ALEXAMEDIA]["accounts"][email]["last_push_activity"] = 0
 
@@ -1030,12 +1100,14 @@ async def async_setup_entry(hass, config_entry):
             if secure_store is not None:
                 # First successful refresh commits the migrated/enrolled
                 # credentials and drains any legacy secrets from the entry.
-                await secure_store.async_mark_validated()
+                customer_id = login.customer_id or (stored and stored.get("customer_id"))
+                await secure_store.async_mark_validated(customer_id=customer_id)
                 await _cleanup_legacy_secrets(hass, config_entry)
             await setup_alexa(hass, config_entry, login)
             _LOGGER.debug(
                 "[BOOT] setup_entry total: %.2fs", time.monotonic() - _boot_start
             )
+            setup_complete = True
             return True
         if await test_login_status(hass, config_entry, login):
             _LOGGER.debug("[BOOT] test_login_status in %.2fs", time.monotonic() - _t)
@@ -1044,10 +1116,18 @@ async def async_setup_entry(hass, config_entry):
             _LOGGER.debug(
                 "[BOOT] setup_entry total: %.2fs", time.monotonic() - _boot_start
             )
+            setup_complete = True
             return True
         return False
     except AlexapyConnectionError as err:
         raise ConfigEntryNotReady(str(err) or "Connection Error during login") from err
+    finally:
+        if not setup_complete and login is not None:
+            with contextlib.suppress(Exception):
+                await login.close()
+            if email in hass.data.get(DATA_ALEXAMEDIA, {}).get("accounts", {}):
+                hass.data[DATA_ALEXAMEDIA]["accounts"][email].pop("login_obj", None)
+            config_entry.runtime_data = None
 
 
 async def setup_alexa(hass, config_entry, login_obj: AlexaLogin):
@@ -3369,102 +3449,82 @@ async def async_unload_entry(hass, entry) -> bool:
 
 
 async def async_remove_entry(hass, entry) -> bool:
-    """Handle removal of an entry."""
-    email = entry.data["email"]
+    """Handle removal of an entry with guaranteed local cleanup."""
+    email = entry.data.get("email", "")
     obfuscated_email = hide_email(email)
-    _LOGGER.debug("Removing config entry: %s", hide_email(email))
+    _LOGGER.debug("Removing config entry: %s", obfuscated_email)
+
+    # 1. Best-effort device deregistration
+    ref = entry.data.get(CONF_CREDENTIAL_REF) or entry.entry_id
+    retired_refs = entry.data.get(CONF_RETIRED_CREDENTIAL_REFS, [])
+    refs_to_clean = list(dict.fromkeys([r for r in [ref, entry.entry_id] + retired_refs if r]))
 
     if entry.data.get(CONF_SECURE):
-        # Best-effort device deregistration, then delete the protected store.
-        # Amazon availability must never block entry removal.
-        store = SecureCredentialStore(hass, entry.entry_id)
-        creds = await store.async_load()
-        if creds and creds.get("refresh_token"):
-            try:
-                from alexapy import (  # pylint: disable=import-outside-toplevel
-                    DeviceCredentials,
-                    TokenManager,
-                )
-
-                manager = TokenManager(
-                    DeviceCredentials(
-                        refresh_token=creds["refresh_token"],
-                        mac_dms=creds.get("mac_dms") or {},
-                        serial=creds.get("serial", ""),
-                        customer_id=creds.get("customer_id"),
-                        domain=creds.get("domain", "amazon.com"),
+        try:
+            store = SecureCredentialStore(hass, ref)
+            creds = await store.async_load()
+            if creds and creds.get("refresh_token"):
+                try:
+                    from alexapy import (  # pylint: disable=import-outside-toplevel
+                        DeviceCredentials,
+                        TokenManager,
                     )
-                )
-                async with aiohttp.ClientSession() as session:
-                    await manager.async_refresh_access_token(session)
-                    await manager.async_deregister(session)
-                _LOGGER.debug("Deregistered device for %s", obfuscated_email)
-            except Exception as ex:  # noqa: BLE001
-                _LOGGER.debug(
-                    "Best-effort deregister failed for %s: %s", obfuscated_email, ex
-                )
-        try:
-            await store.async_remove()
-        except Exception as ex:  # noqa: BLE001
-            # A leftover store still holds a replayable refresh token. Try a
-            # direct file delete as a fallback, then surface loudly if even that
-            # fails so it can be removed manually (deregistration above already
-            # best-effort revoked it).
-            path = hass.config.path(
-                f".storage/{DOMAIN}.secure_credentials.{entry.entry_id}"
-            )
-            try:
-                if os.path.exists(path):
-                    os.remove(path)
-            except OSError as fs_err:
-                _LOGGER.error(
-                    "Could not remove secure credential store %s (%s, fallback: %s). "
-                    "Delete this file manually to clear the stored refresh token.",
-                    path,
-                    ex,
-                    fs_err,
-                )
-        _LOGGER.debug("Secure config entry %s removed.", obfuscated_email)
-        return True
 
-    login_obj = AlexaLogin(
-        url="",
-        email=email,
-        password="",  # nosec
-        outputpath=hass.config.path,
-    )
-    # Delete cookiefile
-    cookiefile = hass.config.path(f".storage/{DOMAIN}.{email}.pickle")
-    obfuscated_cookiefile = hass.config.path(
-        f".storage/{DOMAIN}.{obfuscated_email}.pickle"
-    )
-    if callable(getattr(AlexaLogin, "delete_cookiefile", None)):
-        try:
-            await login_obj.delete_cookiefile()
-            _LOGGER.debug("Cookiefile %s deleted.", obfuscated_cookiefile)
-        except Exception as ex:
-            _LOGGER.error(
-                "delete_cookiefile() exception: %s;"
-                " Manually delete cookiefile before re-adding the integration: %s",
+                    manager = TokenManager(
+                        DeviceCredentials(
+                            refresh_token=creds["refresh_token"],
+                            mac_dms=creds.get("mac_dms") or {},
+                            serial=creds.get("serial", ""),
+                            customer_id=creds.get("customer_id"),
+                            domain=creds.get("domain", "amazon.com"),
+                        )
+                    )
+                    async with asyncio.timeout(DEREGISTER_TIMEOUT):
+                        async with aiohttp.ClientSession() as session:
+                            await manager.async_refresh_access_token(session)
+                            revoked = await manager.async_deregister(session)
+                    if revoked:
+                        _LOGGER.debug("Deregistered device for %s", obfuscated_email)
+                    else:
+                        _LOGGER.warning(
+                            "Amazon did not confirm deregistration for %s",
+                            obfuscated_email,
+                        )
+                except Exception as ex:  # noqa: BLE001
+                    _LOGGER.warning(
+                        "Best-effort deregister failed for %s: %s",
+                        obfuscated_email,
+                        ex,
+                    )
+        except Exception as ex:  # noqa: BLE001
+            _LOGGER.warning(
+                "Could not load credentials during removal of %s: %s",
+                obfuscated_email,
                 ex,
-                obfuscated_cookiefile,
             )
-    else:
-        if os.path.exists(cookiefile):
-            try:
-                await alexapy_delete_cookie(cookiefile)
-                _LOGGER.debug(
-                    "Successfully deleted cookiefile: %s", obfuscated_cookiefile
-                )
-            except (OSError, EOFError, TypeError, AttributeError) as ex:
-                _LOGGER.error(
-                    "alexapy_delete_cookie() exception: %s;"
-                    " Manually delete cookiefile before re-adding the integration: %s",
-                    ex,
-                    obfuscated_cookiefile,
-                )
-        else:
-            _LOGGER.error("Cookiefile not found: %s", obfuscated_cookiefile)
+
+    # 2. Guaranteed local cleanup: delete all associated credential stores
+    for r in refs_to_clean:
+        try:
+            s = SecureCredentialStore(hass, r)
+            await s.async_remove()
+        except Exception as ex:  # noqa: BLE001
+            _LOGGER.warning("Could not remove secure store %s: %s", r, ex)
+
+    # 3. Guaranteed local cleanup: delete all legacy cookie files
+    historical_emails = set(entry.data.get(CONF_LEGACY_EMAILS, []))
+    if email:
+        historical_emails.add(email)
+
+    for em in historical_emails:
+        for path in _legacy_cookiefiles(hass, em):
+            if os.path.exists(path):
+                try:
+                    await alexapy_delete_cookie(path)
+                    _LOGGER.debug("Deleted legacy cookiefile %s", path)
+                except Exception as ex:  # noqa: BLE001
+                    _LOGGER.debug("Could not delete legacy cookiefile %s: %s", path, ex)
+
     _LOGGER.debug("Config entry %s removed.", obfuscated_email)
     return True
 
@@ -3555,23 +3615,27 @@ async def test_login_status(hass, config_entry, login) -> bool:
             f"{account[CONF_EMAIL]} - {account[CONF_URL]}"
         ] = None
     _LOGGER.debug("Creating new config flow to login")
+    reauth_data = {
+        CONF_EMAIL: account.get(CONF_EMAIL, ""),
+        CONF_URL: account.get(CONF_URL, "amazon.com"),
+        CONF_DEBUG: account.get(CONF_DEBUG, False),
+        CONF_INCLUDE_DEVICES: account.get(CONF_INCLUDE_DEVICES, ""),
+        CONF_EXCLUDE_DEVICES: account.get(CONF_EXCLUDE_DEVICES, ""),
+        CONF_SCAN_INTERVAL: (
+            account[CONF_SCAN_INTERVAL].total_seconds()
+            if isinstance(account.get(CONF_SCAN_INTERVAL), timedelta)
+            else account.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+        ),
+    }
+    if CONF_PASSWORD in account:
+        reauth_data[CONF_PASSWORD] = account[CONF_PASSWORD]
+    if CONF_OTPSECRET in account:
+        reauth_data[CONF_OTPSECRET] = account[CONF_OTPSECRET]
+
     config_entry.async_start_reauth(
         hass,
         context={"source": SOURCE_REAUTH},
-        data={
-            CONF_EMAIL: account[CONF_EMAIL],
-            CONF_PASSWORD: account[CONF_PASSWORD],
-            CONF_URL: account[CONF_URL],
-            CONF_DEBUG: account[CONF_DEBUG],
-            CONF_INCLUDE_DEVICES: account[CONF_INCLUDE_DEVICES],
-            CONF_EXCLUDE_DEVICES: account[CONF_EXCLUDE_DEVICES],
-            CONF_SCAN_INTERVAL: (
-                account[CONF_SCAN_INTERVAL].total_seconds()
-                if isinstance(account[CONF_SCAN_INTERVAL], timedelta)
-                else account[CONF_SCAN_INTERVAL]
-            ),
-            CONF_OTPSECRET: account.get(CONF_OTPSECRET, ""),
-        },
+        data=reauth_data,
     )
     try:
         flow_obj = config_entry.async_get_active_flows(hass, {SOURCE_REAUTH}).__next__()
