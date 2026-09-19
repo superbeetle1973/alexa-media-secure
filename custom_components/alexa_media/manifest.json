@@ -3,11 +3,11 @@
   "name": "Alexa Media Player",
   "codeowners": ["@alandtse", "@keatontaylor"],
   "config_flow": true,
-  "dependencies": ["persistent_notification", "http"],
+  "dependencies": ["persistent_notification"],
   "documentation": "https://github.com/alandtse/alexa_media_player/wiki",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/alandtse/alexa_media_player/issues",
-  "loggers": ["alexapy", "authcaptureproxy"],
+  "loggers": ["alexapy"],
   "requirements": [
     "alexapy==1.31.0",
     "packaging>=20.3",

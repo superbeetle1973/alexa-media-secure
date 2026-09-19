@@ -24,7 +24,11 @@ from alexapy import (
     AlexaLogin,
     AlexapyConnectionError,
     AlexapyLoginError,
+    AuthTerminalError,
+    AuthTransientError,
+    DeviceCredentials,
     HTTP2EchoClient,
+    TokenManager,
     __version__ as alexapy_version,
     hide_serial,
     obfuscate,
@@ -46,7 +50,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import UnknownFlow
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.issue_registry import IssueSeverity, async_create_issue
@@ -56,7 +60,7 @@ from homeassistant.util import dt, slugify
 import voluptuous as vol
 
 from .alexa_entity import AlexaEntityData, get_entity_data, parse_alexa_entities
-from .config_flow import in_progress_instances
+from .config_flow import CONFIG_VERSION, in_progress_instances
 from .const import (
     ALEXA_COMPONENTS,
     CONF_ACCOUNTS,
@@ -69,6 +73,7 @@ from .const import (
     CONF_PUBLIC_URL,
     CONF_QUEUE_DELAY,
     CONF_SCAN_INTERVAL,
+    CONF_SECURE,
     DATA_ALEXAMEDIA,
     DATA_LISTENER,
     DEFAULT_EXTENDED_ENTITY_DISCOVERY,
@@ -116,6 +121,7 @@ from .helpers import (
 from .metrics import AlexaMetrics, get_metrics
 from .notify import async_unload_entry as notify_async_unload_entry
 from .runtime_data import AlexaRuntimeData
+from .secure_store import SecureCredentialStore
 from .services import AlexaMediaServices
 
 _LOGGER = logging.getLogger(__name__)
@@ -477,6 +483,108 @@ async def async_setup(hass, config):
     return True
 
 
+async def async_migrate_entry(hass, config_entry) -> bool:
+    """Migrate a legacy entry to the secure, credential-minimizing schema.
+
+    Local, lazy, and non-destructive (RFC #3523 migration design): copy the
+    existing ``refresh_token``/``mac_dms`` into the protected store and mark the
+    entry secure, but keep the legacy secrets until the first successful
+    refresh-plus-cookie round trip commits (``_cleanup_legacy_secrets``, called
+    from ``async_setup_entry``). No Amazon request happens here, so a transient
+    outage cannot strand the entry.
+    """
+    if config_entry.version >= CONFIG_VERSION:
+        return True
+    _LOGGER.debug(
+        "Migrating %s from schema v%s to v%s",
+        hide_email(config_entry.data.get(CONF_EMAIL, "")),
+        config_entry.version,
+        CONFIG_VERSION,
+    )
+    data = dict(config_entry.data)
+    oauth = data.get(CONF_OAUTH, {}) or {}
+    refresh_token = oauth.get("refresh_token")
+    if not refresh_token:
+        # Nothing to migrate to; the entry must re-enroll interactively. Mark it
+        # secure and bump the version so setup raises ConfigEntryAuthFailed and
+        # starts the paste-URL reauth flow.
+        hass.config_entries.async_update_entry(
+            config_entry,
+            data={**data, CONF_SECURE: True},
+            version=CONFIG_VERSION,
+        )
+        return True
+    store = SecureCredentialStore(hass, config_entry.entry_id)
+    await store.async_save(
+        {
+            "refresh_token": refresh_token,
+            "mac_dms": oauth.get("mac_dms"),
+            "serial": data.get("serial"),
+            "customer_id": oauth.get("customer_id"),
+            "domain": data.get(CONF_URL, "amazon.com"),
+        },
+        pending_validation=True,
+    )
+    # Keep legacy secrets in place until validation commits; only flip the marker
+    # and version now.
+    hass.config_entries.async_update_entry(
+        config_entry,
+        data={**data, CONF_SECURE: True},
+        version=CONFIG_VERSION,
+    )
+    return True
+
+
+async def _cleanup_legacy_secrets(hass, config_entry) -> None:
+    """Drop legacy at-rest secrets after the secure credentials validate.
+
+    Removes the password, TOTP seed, and inline oauth dict from the config
+    entry and deletes legacy cookie files. Only called after a successful
+    refresh-plus-cookie round trip, so migration can never strand an entry.
+    """
+    data = dict(config_entry.data)
+    legacy_keys = [CONF_PASSWORD, CONF_OTPSECRET, CONF_OAUTH]
+    removed = [key for key in legacy_keys if key in data]
+    if removed:
+        for key in removed:
+            data.pop(key, None)
+        hass.config_entries.async_update_entry(config_entry, data=data)
+        _LOGGER.debug(
+            "%s: cleared legacy secrets %s after secure validation",
+            hide_email(config_entry.data.get(CONF_EMAIL, "")),
+            removed,
+        )
+    email = config_entry.data.get(CONF_EMAIL, "")
+    for path in _legacy_cookiefiles(hass, email):
+        if os.path.exists(path):
+            try:
+                await alexapy_delete_cookie(path)
+                _LOGGER.debug("Deleted legacy cookiefile for %s", hide_email(email))
+            except (OSError, EOFError, TypeError, AttributeError) as ex:
+                _LOGGER.debug("Could not delete legacy cookiefile: %s", ex)
+
+
+def _legacy_cookiefiles(hass, email: str) -> list[str]:
+    """Every on-disk session file a legacy install could have left behind.
+
+    Covers both the modern versioned-JSON ``.cookies`` file and the older
+    pickle/text formats, and both the integration domain and alexapy's own
+    hardcoded ``alexa_media`` prefix, which is what names the file in practice.
+    """
+    paths: list[str] = []
+    for prefix in dict.fromkeys((DOMAIN, "alexa_media")):
+        for handle in dict.fromkeys((email, hide_email(email))):
+            paths.extend(
+                [
+                    hass.config.path(f".storage/{prefix}.{handle}.cookies"),
+                    hass.config.path(f".storage/{prefix}.{handle}.pickle"),
+                    hass.config.path(f"{prefix}.{handle}.pickle"),
+                    hass.config.path(f".storage/{prefix}.{handle}.txt"),
+                ]
+            )
+    return list(dict.fromkeys(paths))
+
+
 def _store_and_dispatch_last_called(
     hass: HomeAssistant,
     email: str,
@@ -769,6 +877,26 @@ async def async_setup_entry(hass, config_entry):
     hass.data[DATA_ALEXAMEDIA]["accounts"][email]["second_account_index"] = uuid_dict[
         "index"
     ]
+
+    # Secure enrollment (RFC #3523): device credentials live in the
+    # dedicated protected store, not the config entry. Load them here so the
+    # runtime bootstraps from the refresh token alone — no password, no seed,
+    # no persisted cookie file.
+    secure = bool(account.get(CONF_SECURE))
+    secure_store: SecureCredentialStore | None = None
+    secure_oauth: dict = account.get(CONF_OAUTH, {})
+    if secure:
+        secure_store = SecureCredentialStore(hass, config_entry.entry_id)
+        stored = await secure_store.async_load()
+        if not stored or not stored.get("refresh_token"):
+            raise ConfigEntryAuthFailed(
+                "No stored device credentials; interactive re-enrollment required"
+            )
+        secure_oauth = {
+            "refresh_token": stored["refresh_token"],
+            "mac_dms": stored.get("mac_dms"),
+        }
+
     login: AlexaLogin = hass.data[DATA_ALEXAMEDIA]["accounts"][email].get(
         "login_obj",
         AlexaLogin(
@@ -778,9 +906,10 @@ async def async_setup_entry(hass, config_entry):
             outputpath=hass.config.path,
             debug=account.get(CONF_DEBUG),
             otp_secret=account.get(CONF_OTPSECRET, ""),
-            oauth=account.get(CONF_OAUTH, {}),
+            oauth=secure_oauth,
             uuid=uuid,
             oauth_login=True,
+            persist_cookies=not secure,
         ),
     )
     hass.data[DATA_ALEXAMEDIA]["accounts"][email]["login_obj"] = login
@@ -801,7 +930,36 @@ async def async_setup_entry(hass, config_entry):
     hass.bus.async_listen("alexa_media_relogin_success", login_success)
     try:
         _t = time.monotonic()
-        cookies = await login.load_cookie()
+        if secure:
+            # Preflight the stored credentials through TokenManager, which
+            # classifies failures precisely: AuthTransientError (network/5xx/429)
+            # -> retry via ConfigEntryNotReady; AuthTerminalError (revoked/invalid
+            # grant) -> ConfigEntryAuthFailed and the paste-URL reauth flow. This
+            # is the terminal-vs-transient contract the design promises, and it
+            # proves the protected-store token actually works before any legacy
+            # cleanup. AlexaLogin's own refresh returns False on transient errors,
+            # so relying on it alone would misclassify a blip as terminal.
+            preflight_creds = DeviceCredentials(
+                refresh_token=stored["refresh_token"],
+                mac_dms=stored.get("mac_dms") or {},
+                serial=stored.get("serial", ""),
+                customer_id=stored.get("customer_id"),
+                domain=stored.get("domain", url or "amazon.com"),
+            )
+            try:
+                async with aiohttp.ClientSession() as _pf_session:
+                    manager = TokenManager(preflight_creds)
+                    await manager.async_refresh_access_token(_pf_session)
+                    await manager.async_exchange_cookies(_pf_session)
+            except AuthTransientError as err:
+                raise ConfigEntryNotReady(
+                    f"Transient error refreshing Alexa credentials: {err}"
+                ) from err
+            except AuthTerminalError as err:
+                raise ConfigEntryAuthFailed(str(err)) from err
+        # Secure entries never read a legacy cookie file — the session is
+        # reconstructed from the stored refresh token on every start.
+        cookies = None if secure else await login.load_cookie()
         cookie_login_ok = False
         if cookies:
             try:
@@ -852,6 +1010,33 @@ async def async_setup_entry(hass, config_entry):
                 ) from err
         _LOGGER.debug("[BOOT] login completed in %.2fs", time.monotonic() - _t)
         _t = time.monotonic()
+        if secure:
+            # Secure entries bootstrap purely from the stored refresh token.
+            # Transient/network failures raise AlexapyConnectionError and are
+            # mapped to ConfigEntryNotReady below. Any other failure to reach a
+            # logged-in state means the stored registration is dead, so surface
+            # ConfigEntryAuthFailed to start the paste-URL reauth flow — this is
+            # the terminal-vs-transient classification the design promises.
+            if not (login.status and login.status.get("login_successful")):
+                # The TokenManager preflight above already proved the stored
+                # token is valid and classified terminal failures. If AlexaLogin
+                # still fails to reach a logged-in state here, it is a
+                # second-bootstrap hiccup, not a dead registration — retry rather
+                # than force reauth.
+                raise ConfigEntryNotReady(
+                    "Alexa login did not complete after a successful credential "
+                    "refresh; will retry"
+                )
+            if secure_store is not None:
+                # First successful refresh commits the migrated/enrolled
+                # credentials and drains any legacy secrets from the entry.
+                await secure_store.async_mark_validated()
+                await _cleanup_legacy_secrets(hass, config_entry)
+            await setup_alexa(hass, config_entry, login)
+            _LOGGER.debug(
+                "[BOOT] setup_entry total: %.2fs", time.monotonic() - _boot_start
+            )
+            return True
         if await test_login_status(hass, config_entry, login):
             _LOGGER.debug("[BOOT] test_login_status in %.2fs", time.monotonic() - _t)
             _t = time.monotonic()
@@ -1394,22 +1579,29 @@ async def setup_alexa(hass, config_entry, login_obj: AlexaLogin):
                     device_entry.name,
                 )
 
-        await login_obj.save_cookiefile()
-        if login_obj.access_token:
-            hass.config_entries.async_update_entry(
-                config_entry,
-                data={
-                    **config_entry.data,
-                    CONF_OAUTH: {
-                        "access_token": login_obj.access_token,
-                        "refresh_token": login_obj.refresh_token,
-                        "expires_in": login_obj.expires_in,
-                        "mac_dms": login_obj.mac_dms,
-                        "code_verifier": login_obj.code_verifier,
-                        "authorization_code": login_obj.authorization_code,
-                    },
-                },
+        if config_entry.data.get(CONF_SECURE):
+            _LOGGER.debug(
+                "%s: Not persisting cookies to disk; session is re-minted "
+                "from the stored refresh token",
+                hide_email(email),
             )
+        else:
+            await login_obj.save_cookiefile()
+            if login_obj.access_token:
+                hass.config_entries.async_update_entry(
+                    config_entry,
+                    data={
+                        **config_entry.data,
+                        CONF_OAUTH: {
+                            "access_token": login_obj.access_token,
+                            "refresh_token": login_obj.refresh_token,
+                            "expires_in": login_obj.expires_in,
+                            "mac_dms": login_obj.mac_dms,
+                            "code_verifier": login_obj.code_verifier,
+                            "authorization_code": login_obj.authorization_code,
+                        },
+                    },
+                )
 
         if first_run or not _push_healthy(account):
             if _network_allowed(login_obj):
@@ -3181,6 +3373,60 @@ async def async_remove_entry(hass, entry) -> bool:
     email = entry.data["email"]
     obfuscated_email = hide_email(email)
     _LOGGER.debug("Removing config entry: %s", hide_email(email))
+
+    if entry.data.get(CONF_SECURE):
+        # Best-effort device deregistration, then delete the protected store.
+        # Amazon availability must never block entry removal.
+        store = SecureCredentialStore(hass, entry.entry_id)
+        creds = await store.async_load()
+        if creds and creds.get("refresh_token"):
+            try:
+                from alexapy import (  # pylint: disable=import-outside-toplevel
+                    DeviceCredentials,
+                    TokenManager,
+                )
+
+                manager = TokenManager(
+                    DeviceCredentials(
+                        refresh_token=creds["refresh_token"],
+                        mac_dms=creds.get("mac_dms") or {},
+                        serial=creds.get("serial", ""),
+                        customer_id=creds.get("customer_id"),
+                        domain=creds.get("domain", "amazon.com"),
+                    )
+                )
+                async with aiohttp.ClientSession() as session:
+                    await manager.async_refresh_access_token(session)
+                    await manager.async_deregister(session)
+                _LOGGER.debug("Deregistered device for %s", obfuscated_email)
+            except Exception as ex:  # noqa: BLE001
+                _LOGGER.debug(
+                    "Best-effort deregister failed for %s: %s", obfuscated_email, ex
+                )
+        try:
+            await store.async_remove()
+        except Exception as ex:  # noqa: BLE001
+            # A leftover store still holds a replayable refresh token. Try a
+            # direct file delete as a fallback, then surface loudly if even that
+            # fails so it can be removed manually (deregistration above already
+            # best-effort revoked it).
+            path = hass.config.path(
+                f".storage/{DOMAIN}.secure_credentials.{entry.entry_id}"
+            )
+            try:
+                if os.path.exists(path):
+                    os.remove(path)
+            except OSError as fs_err:
+                _LOGGER.error(
+                    "Could not remove secure credential store %s (%s, fallback: %s). "
+                    "Delete this file manually to clear the stored refresh token.",
+                    path,
+                    ex,
+                    fs_err,
+                )
+        _LOGGER.debug("Secure config entry %s removed.", obfuscated_email)
+        return True
+
     login_obj = AlexaLogin(
         url="",
         email=email,
@@ -3232,7 +3478,12 @@ async def close_connections(hass, email: str) -> None:
         return
     account_dict = hass.data[DATA_ALEXAMEDIA]["accounts"][email]
     login_obj = account_dict["login_obj"]
-    await login_obj.save_cookiefile()
+    # A secure entry persists nothing but the minimized credentials in the
+    # protected store; writing a cookie file on teardown would put a full
+    # session back on disk and defeat the point of the design.
+    entry = account_dict.get("config_entry")
+    if not (entry and entry.data.get(CONF_SECURE)):
+        await login_obj.save_cookiefile()
     await login_obj.close()
     _LOGGER.debug(
         "%s: Connection closed: %s", hide_email(email), login_obj.session.closed
