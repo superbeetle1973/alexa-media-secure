@@ -1,5 +1,3 @@
-from homeassistant.const import UnitOfDensity
-
 """Regression coverage for text-discovered AQM PM10 metrics."""
 
 from copy import deepcopy
@@ -9,6 +7,7 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 import pytest
 
 from custom_components.alexa_media_secure.alexa_entity import parse_alexa_entities
+from custom_components.alexa_media_secure.const import ALEXA_UNIT_CONVERSION
 from custom_components.alexa_media_secure.sensor import create_air_quality_sensors
 
 UNIT = "Alexa.Unit.Density.MicroGramsPerCubicMeter"
@@ -89,7 +88,7 @@ async def test_pm10_discovery_and_state(appliance, instance):
     sensors = await create_air_quality_sensors(account, [details])
     pm10 = next(s for s in sensors if s.device_class == SensorDeviceClass.PM10)
     assert pm10.native_value == 12.5
-    assert pm10.native_unit_of_measurement == UnitOfDensity.MICROGRAMS_PER_CUBIC_METER
+    assert pm10.native_unit_of_measurement == ALEXA_UNIT_CONVERSION[UNIT]
     assert pm10.state_class == SensorStateClass.MEASUREMENT
     assert pm10.name == "PM10"
     assert pm10.unique_id == "aqm-entity_pm10"
