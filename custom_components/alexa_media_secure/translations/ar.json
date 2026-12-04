@@ -1,61 +1,65 @@
 {
   "config": {
     "abort": {
-      "forgot_password": "تم الكشف عن صفحة نسيت كلمة المرور. عادةً ما يكون هذا نتيجة لمحاولات تسجيل دخول فاشلة كثيرة. قد تتطلب أمازون اتخاذ إجراء قبل محاولة تسجيل الدخول مرة أخرى.",
-      "login_failed": "فشل تسجيل الدخول إلى Alexa Media Player.",
-      "reauth_successful": "تمت إعادة التحقق من Alexa Media Player بنجاح. يرجى تجاهل رسالة \"تم الإلغاء\" من Home Assistant."
+      "login_failed": "Alexa Media Player failed to login.",
+      "reauth_successful": "Alexa Media Player successfully reauthenticated. Please ignore the \"Aborted\" message from HA.",
+      "wrong_account": "The Amazon account you logged in with does not match this entry. Log in with the same account you originally enrolled.",
+      "already_configured": "This Amazon account is already configured."
     },
     "error": {
-      "2fa_key_invalid": "{otp_secret} غير صالح",
-      "connection_error": "خطأ في الاتصال؛ تحقق من الشبكة وأعد المحاولة",
-      "identifier_exists": "البريد الإلكتروني لرابط Alexa مسجل مسبقًا",
-      "invalid_auth": "لم تنجح عملية تسجيل الدخول. يرجى التحقق من بريدك الإلكتروني وكلمة المرور ومفتاح المصادقة.",
-      "invalid_credentials": "بيانات اعتماد غير صالحة",
-      "invalid_url": "رابط غير صالح: {message}",
-      "oauth_error": "تعذر إكمال تسجيل الدخول عبر OAuth. يرجى المحاولة مرة أخرى.",
-      "unable_to_connect_hass_url": "غير قادر على الاتصال بالرابط المحلي لـ Home Assistant. يرجى التحقق من العنوان ضمن:\nالإعدادات > النظام > الشبكة > رابط Home Assistant > الشبكة المحلية.",
-      "unknown_error": "خطأ غير معروف: {message}"
+      "invalid_domain": "Unsupported Amazon region domain. Use a domain like amazon.com, amazon.co.uk, or amazon.de.",
+      "paste_required": "Paste the full redirect URL from your browser.",
+      "paste_invalid": "That URL is not a valid Amazon maplanding redirect for this region.",
+      "register_failed": "Device registration failed (the code may have expired). Restart the login and paste the URL within ~5 minutes.",
+      "try_again": "Could not reach Amazon to verify the new login. Check your connection and try again."
     },
     "step": {
-      "proxy_warning": {
-        "data": {
-          "proxy_warning": "تجاهل ومتابعة - أتفهم أنه لا يوجد دعم لمشاكل تسجيل الدخول لتجاوز هذا التحذير."
-        },
-        "description": "لا يمكن لخادم Home Assistant الاتصال بالرابط المقدم: {hass_url}. \n > {error} \n \n لإصلاح هذه المشكلة، يرجى التأكد من أن متصفحك يمكنه الوصول إلى {hass_url}. هذا الحقل موجود في الإعدادات > النظام > الشبكة > رابط Home Assistant. \n \n إذا كنت **متأكدًا** من أن متصفحك يمكنه الوصول إلى هذا الرابط، فيمكنك تجاوز هذا التحذير.",
-        "title": "Alexa Media Player - غير قادر على الاتصال برابط Home Assistant"
-      },
-      "totp_register": {
-        "data": {
-          "registered": "نعم، تم التحقق من رمز OTP"
-        },
-        "description": "** {email} - alexa. {url} ** \n هل قمت بالتحقق من رمز OTP في Amazon 2SV؟ \n >رمز OTP: {message}",
-        "title": "Alexa Media Player - تأكيد OTP"
-      },
       "user": {
         "data": {
-          "debug": "تصحيح الأخطاء المتقدم",
-          "email": "البريد الإلكتروني",
-          "exclude_devices": "أو استبعاد هذه الأجهزة من الكل (مفصولة بفواصل)",
-          "extended_entity_discovery": "أضف أجهزة استشعار ومفاتيح وأضواء إضافية",
-          "hass_url": "رابط الشبكة المحلية للوصول إلى Home Assistant",
-          "include_devices": "تضمين هذه الأجهزة فقط (مفصولة بفواصل)",
-          "otp_secret": "مفتاح تطبيق المصادقة المؤلف من 52 حرفًا للتحقق الثنائي من أمازون",
-          "password": "كلمة المرور",
-          "public_url": "رابط عام مشترك مع خدمات مستضافة خارجية",
-          "queue_delay": "تأخير وضع أوامر متعددة في قائمة الانتظار معًا (بالثواني)",
-          "scan_interval": "الفاصل الزمني للإستطلاع المجدول (بالثواني)",
-          "securitycode": "كلمة مرور لمرة واحدة (OTP)",
-          "should_get_network": "اكتشف شبكة اليكسا",
-          "url": "نطاق منطقة Amazon (على سبيل المثال، amazon.co.uk)"
+          "debug": "Advanced debug",
+          "email": "Email Address",
+          "exclude_devices": "or Exclude these devices from all (comma separated)",
+          "extended_entity_discovery": "Include additional sensors, switches and lights",
+          "include_devices": "Only include these devices (comma separated)",
+          "queue_delay": "Delay to queue multiple commands together (seconds)",
+          "scan_interval": "Scheduled polling interval (seconds)",
+          "url": "Amazon region domain (e.g., amazon.co.uk)"
         },
         "data_description": {
           "debug": "Enables very verbose, trace-level logging for advanced troubleshooting.\nNot recommended for normal operation due to increased log volume.\nEnsure logger levels are set to DEBUG for full output.",
-          "otp_secret": "Example: 35T5 LQSY I5IO 3EFQ LGAJ I6YB JWBY JJPR PYT7 XPPW IDAK SQBJ CVXA"
-        }
+          "email": "Only used as a label and to confirm the region — your password is never entered here."
+        },
+        "description": "Enter your Amazon account email and region. You will log in on Amazon's own page in the next step; no password or Authenticator key is entered in Home Assistant.",
+        "title": "Alexa Media Player - Account"
+      },
+      "paste": {
+        "data": {
+          "paste_url": "Pasted redirect URL"
+        },
+        "description": "1. Open this URL in your browser and log in to Amazon:\n\n{url}\n\n2. After login you land on a blank/error page at /ap/maplanding — that is expected.\n3. Copy the FULL address-bar URL and paste it below (it expires in ~5 minutes).",
+        "title": "Alexa Media Player - Complete Login ({email})"
       }
     }
   },
   "entity": {
+    "button": {
+      "restart": {
+        "name": "Restart"
+      }
+    },
+    "number": {
+      "display_brightness": {
+        "name": "Display brightness"
+      },
+      "notification_volume": {
+        "name": "Alarm and notification volume"
+      }
+    },
+    "select": {
+      "alarm_sound": {
+        "name": "Alarm sound"
+      }
+    },
     "sensor": {
       "air_quality": {
         "name": "Air quality"
@@ -73,7 +77,10 @@
         "name": "Particulate matter"
       },
       "air_quality_volatile_organic_compounds": {
-        "name": "Volatile organic compounds"
+        "name": "Volatile organic compounds index"
+      },
+      "battery": {
+        "name": "Battery"
       },
       "next_alarm": {
         "name": "Next alarm"
@@ -89,6 +96,15 @@
       }
     },
     "switch": {
+      "adaptive_brightness": {
+        "name": "Adaptive brightness"
+      },
+      "ascending_alarm": {
+        "name": "Ascending alarm"
+      },
+      "display_power": {
+        "name": "Display"
+      },
       "do_not_disturb": {
         "name": "Do not disturb"
       },
@@ -98,11 +114,19 @@
       "shuffle": {
         "name": "Shuffle"
       }
+    },
+    "todo": {
+      "shopping_list": {
+        "name": "Shopping list"
+      },
+      "to_do_list": {
+        "name": "To-do list"
+      }
     }
   },
   "issues": {
     "deprecated_yaml_configuration": {
-      "description": "تم إيقاف استخدام ملف YAML لتكوين مشغل وسائط Alexa.\n\nيرجى إزالة `alexa_media` من ملف التكوين، وإعادة تشغيل Home Assistant، واستخدام واجهة المستخدم لتكوينه.\n\nالإعدادات > الأجهزة والخدمات > التكاملات > إضافة تكامل",
+      "description": "تم إيقاف استخدام ملف YAML لتكوين مشغل وسائط Alexa.\n\nيرجى إزالة `alexa_media_secure` من ملف التكوين، وإعادة تشغيل Home Assistant، واستخدام واجهة المستخدم لتكوينه.\n\nالإعدادات > الأجهزة والخدمات > التكاملات > إضافة تكامل",
       "title": "إعدادات YAML غير معتمد"
     }
   },
@@ -130,6 +154,142 @@
     }
   },
   "services": {
+    "amazon_kids_disable": {
+      "description": "Turns off Amazon Kids (child mode) for an Echo by unassigning it from any child profile.",
+      "fields": {
+        "entity_id": {
+          "description": "Echo device to disable Amazon Kids on",
+          "name": "Select media player:"
+        }
+      },
+      "name": "Disable Amazon Kids"
+    },
+    "amazon_kids_enable": {
+      "description": "Turns on Amazon Kids (child mode) for an Echo by assigning it to a child profile.",
+      "fields": {
+        "child": {
+          "description": "Child profile to assign (first name or directedId)",
+          "name": "Child"
+        },
+        "entity_id": {
+          "description": "Echo device to enable Amazon Kids on",
+          "name": "Select media player:"
+        }
+      },
+      "name": "Enable Amazon Kids"
+    },
+    "create_alarm": {
+      "description": "Creates an alarm on an Echo.",
+      "fields": {
+        "alarm_type": {
+          "description": "Use a music selection currently present in cached Alexa alarms, matched by provider and name. IDs are not persisted.",
+          "name": "Alarm type (experimental)"
+        },
+        "days": {
+          "description": "Select today or tomorrow for a one-off alarm; weekdays, weekends or everyday for a repeating alarm; or select specific weekdays. Use presets alone. Leave empty for the next occurrence of the time.",
+          "name": "Alarm days"
+        },
+        "entity_id": {
+          "description": "Echo device to set the alarm on",
+          "name": "Select media player:"
+        },
+        "music_entity": {
+          "name": "Music station or content (match a cached Alexa music alarm)"
+        },
+        "music_provider": {
+          "name": "Music provider (match a cached Alexa music alarm)"
+        },
+        "time": {
+          "description": "Time the alarm rings",
+          "name": "Time"
+        }
+      },
+      "name": "Create alarm"
+    },
+    "create_smart_home_group": {
+      "description": "Creates a smart-home group (room) and returns its ID.",
+      "fields": {
+        "appliance_ids": {
+          "description": "Appliance IDs of the devices to add to the group.",
+          "name": "Appliance IDs"
+        },
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        },
+        "name": {
+          "description": "Name of the new group.",
+          "name": "Name"
+        }
+      },
+      "name": "Create smart-home group"
+    },
+    "delete_alarm": {
+      "description": "Deletes an Echo alarm.",
+      "fields": {
+        "alarm_id": {
+          "description": "The alarm's id, from the sorted_all attribute of the device's next alarm sensor",
+          "name": "Alarm ID"
+        },
+        "entity_id": {
+          "description": "Echo device the alarm is on",
+          "name": "Select media player:"
+        }
+      },
+      "name": "Delete alarm"
+    },
+    "delete_smart_home_group": {
+      "description": "Deletes a smart-home group. Its devices stay in the account.",
+      "fields": {
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        },
+        "group_id": {
+          "description": "ID of the group, from get_smart_home_groups.",
+          "name": "Group ID"
+        }
+      },
+      "name": "Delete smart-home group"
+    },
+    "disable_alarm": {
+      "description": "Turns off an Echo alarm without deleting it.",
+      "fields": {
+        "alarm_id": {
+          "description": "The alarm's id, from the sorted_all attribute of the device's next alarm sensor",
+          "name": "Alarm ID"
+        },
+        "entity_id": {
+          "description": "Echo device the alarm is on",
+          "name": "Select media player:"
+        }
+      },
+      "name": "Disable alarm"
+    },
+    "discover_smart_home_devices": {
+      "description": "Starts an Alexa smart-home device search, like the device search in the Alexa app. Echo devices with a Zigbee hub search as well, so new devices can be added to the account without a group.",
+      "fields": {
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        }
+      },
+      "name": "Discover smart-home devices"
+    },
+    "enable_alarm": {
+      "description": "Turns on an Echo alarm.",
+      "fields": {
+        "alarm_id": {
+          "description": "The alarm's id, from the sorted_all attribute of the device's next alarm sensor",
+          "name": "Alarm ID"
+        },
+        "entity_id": {
+          "description": "Echo device the alarm is on",
+          "name": "Select media player:"
+        }
+      },
+      "name": "Enable alarm"
+    },
     "enable_network_discovery": {
       "description": "يعيد تفعيل اكتشاف شبكة Alexa بحيث تعيد دورة الاستطلاع التالية اكتشاف أجهزة Alexa للحسابات المحددة.",
       "fields": {
@@ -150,6 +310,20 @@
       },
       "name": "فرض تسجيل الخروج"
     },
+    "forget_smart_home_device": {
+      "description": "Removes a smart-home device from the Alexa account. A later device search can add it again.",
+      "fields": {
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        },
+        "endpoint_id": {
+          "description": "Endpoint ID of the device, from get_smart_home_groups.",
+          "name": "Endpoint ID"
+        }
+      },
+      "name": "Forget smart-home device"
+    },
     "get_history_records": {
       "description": "يقوم بتحليل سجلات التاريخ للجهاز المحدد",
       "fields": {
@@ -164,6 +338,71 @@
       },
       "name": "الحصول على سجلات التاريخ"
     },
+    "get_smart_home_groups": {
+      "description": "Returns the smart-home groups (rooms) of an Alexa account and its smart-home devices with their endpoint and appliance IDs.",
+      "fields": {
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        }
+      },
+      "name": "Get smart-home groups"
+    },
+    "list_alarms": {
+      "description": "Returns cached alarm metadata for one Echo, including music station/provider.",
+      "fields": {
+        "entity_id": {
+          "name": "Entity"
+        }
+      },
+      "name": "List alarms (experimental)"
+    },
+    "rename_smart_home_device": {
+      "description": "Renames a smart-home device in the Alexa account. Alexa does not accept names with an underscore.",
+      "fields": {
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        },
+        "endpoint_id": {
+          "description": "Endpoint ID of the device, from get_smart_home_groups.",
+          "name": "Endpoint ID"
+        },
+        "name": {
+          "description": "New name of the device.",
+          "name": "Name"
+        }
+      },
+      "name": "Rename smart-home device"
+    },
+    "rename_smart_home_group": {
+      "description": "Renames a smart-home group and keeps its devices.",
+      "fields": {
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        },
+        "group_id": {
+          "description": "ID of the group, from get_smart_home_groups.",
+          "name": "Group ID"
+        },
+        "name": {
+          "description": "New name of the group.",
+          "name": "Name"
+        }
+      },
+      "name": "Rename smart-home group"
+    },
+    "repeat_last_message": {
+      "description": "Sends the last TTS message or announcement sent to an Echo by the notify service again. Messages are kept until Home Assistant restarts or the integration reloads.",
+      "fields": {
+        "entity_id": {
+          "description": "Echo devices to repeat the last message on",
+          "name": "Select media players:"
+        }
+      },
+      "name": "Repeat Last Message"
+    },
     "restore_volume": {
       "description": "استعادة مستوى الصوت السابق على جهاز Alexa media player",
       "fields": {
@@ -173,6 +412,56 @@
         }
       },
       "name": "استعادة مستوى الصوت السابق"
+    },
+    "set_smart_home_device_enabled": {
+      "description": "Enables or disables a smart-home device in the Alexa account.",
+      "fields": {
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        },
+        "enabled": {
+          "description": "Whether the device is enabled.",
+          "name": "Enabled"
+        },
+        "endpoint_id": {
+          "description": "Endpoint ID of the device, from get_smart_home_groups.",
+          "name": "Endpoint ID"
+        }
+      },
+      "name": "Enable or disable smart-home device"
+    },
+    "set_smart_home_group_members": {
+      "description": "Replaces the appliance IDs of a smart-home group. Read the current appliance_ids with get_smart_home_groups and keep the ones that should stay. Echo devices assigned to the room keep their room.",
+      "fields": {
+        "appliance_ids": {
+          "description": "Appliance IDs of all devices the group should contain. Echo devices are not part of this list. An empty list removes all devices.",
+          "name": "Appliance IDs"
+        },
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        },
+        "group_id": {
+          "description": "ID of the group, from get_smart_home_groups.",
+          "name": "Group ID"
+        }
+      },
+      "name": "Set smart-home group members"
+    },
+    "skip_next_alarm": {
+      "description": "Requests skipping the next occurrence of an active recurring Echo alarm. Check the next alarm sensor after it refreshes before calling again.",
+      "fields": {
+        "alarm_id": {
+          "description": "The alarm's id, from the sorted_all attribute of the device's next alarm sensor",
+          "name": "Alarm ID"
+        },
+        "entity_id": {
+          "description": "Echo device the alarm is on",
+          "name": "Select media player:"
+        }
+      },
+      "name": "Skip next alarm"
     },
     "update_last_called": {
       "description": "فرض التحديث لـ \"آخر إتصال\" من جهاز echo لجميع حسابات Alexa.",

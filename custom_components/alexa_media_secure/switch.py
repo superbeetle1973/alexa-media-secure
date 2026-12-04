@@ -7,11 +7,20 @@ For more details about this platform, please refer to the documentation at
 https://community.home-assistant.io/t/echo-devices-alexa-as-media-player-testers-needed/58639
 """
 
+import asyncio
 import datetime
+from functools import partial
 import logging
 
-from alexapy_secure import AlexaAPI
-from homeassistant.exceptions import ConfigEntryNotReady, NoEntitySpecifiedError
+from alexapy import AlexaAPI
+from homeassistant.core import callback
+from homeassistant.exceptions import (
+    ConfigEntryNotReady,
+    HomeAssistantError,
+    NoEntitySpecifiedError,
+    PlatformNotReady,
+)
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -25,10 +34,37 @@ from . import (
     hide_email,
     hide_serial,
 )
-from .alexa_entity import parse_power_from_coordinator
+from .alexa_entity import parse_power_from_coordinator, parse_value_from_coordinator
 from .alexa_media import AlexaMedia
-from .const import CONF_EXTENDED_ENTITY_DISCOVERY
-from .helpers import _catch_login_errors, add_devices, safe_get
+from .amazon_kids import KIDS_CAPABLE_FAMILIES, async_get_state
+from .aqm_led import resolve_endpoint_id, set_led_state
+from .const import (
+    ATTR_ALARM_ID,
+    ATTR_ENTITY_ID,
+    CONF_EXTENDED_ENTITY_DISCOVERY,
+    SERVICE_DISABLE_ALARM,
+    SERVICE_ENABLE_ALARM,
+)
+from .display import (
+    DISPLAY_REGISTRATION_ATTEMPTS,
+    DISPLAY_REGISTRATION_RETRY_DELAY,
+    SETTING_ADAPTIVE_BRIGHTNESS,
+    SETTING_DISPLAY_POWER,
+    AlexaAdaptiveBrightnessSwitch,
+    AlexaDisplayPowerSwitch,
+    async_get_display_state,
+    can_probe_display,
+    display_registration_is_current,
+)
+from .helpers import (
+    _catch_login_errors,
+    _coerce_filter,
+    _norm_filter_token,
+    add_devices,
+    config_entry_config,
+    safe_get,
+)
+from .services import alarm_days
 
 try:
     from homeassistant.components.switch import SwitchEntity as SwitchDevice
@@ -40,15 +76,8 @@ _LOGGER = logging.getLogger(__name__)
 
 async def async_setup_platform(hass, config, add_devices_callback, discovery_info=None):
     """Set up the Alexa switch platform."""
-    devices: list[DNDSwitch] = []
-    SWITCH_TYPES = [  # pylint: disable=invalid-name
-        ("dnd", DNDSwitch),
-        ("shuffle", ShuffleSwitch),
-        ("repeat", RepeatSwitch),
-    ]
-    account = None
-    if config:
-        account = config.get(CONF_EMAIL)
+    config = config or {}
+    account = config.get(CONF_EMAIL)
     if account is None and discovery_info:
         account = safe_get(discovery_info, ["config", CONF_EMAIL])
     if account is None:
@@ -56,104 +85,303 @@ async def async_setup_platform(hass, config, add_devices_callback, discovery_inf
     include_filter = config.get(CONF_INCLUDE_DEVICES, [])
     exclude_filter = config.get(CONF_EXCLUDE_DEVICES, [])
     account_dict = hass.data[DATA_ALEXAMEDIA]["accounts"][account]
+    media_devices = account_dict["devices"]["media_player"]
+    entities = account_dict["entities"]
+    clients = entities["media_player"]
+    login_obj = account_dict["login_obj"]
     _LOGGER.debug("%s: Loading switches", hide_email(account))
-    if "switch" not in account_dict["entities"]:
-        hass.data[DATA_ALEXAMEDIA]["accounts"][account]["entities"]["switch"] = {}
-    for key, _ in account_dict["devices"]["media_player"].items():
-        if key not in account_dict["entities"]["media_player"]:
-            _LOGGER.debug(
-                "%s: Media player %s not loaded yet; delaying load",
-                hide_email(account),
-                hide_serial(key),
-            )
-            raise ConfigEntryNotReady
-        if key not in (
-            hass.data[DATA_ALEXAMEDIA]["accounts"][account]["entities"]["switch"]
-        ):
-            hass.data[DATA_ALEXAMEDIA]["accounts"][account]["entities"]["switch"][
-                key
-            ] = {}
-            for switch_key, class_ in SWITCH_TYPES:
-                if (
-                    switch_key == "dnd"
-                    and not safe_get(account_dict, ["devices", "switch", key, "dnd"])
-                ) or (
-                    switch_key in ["shuffle", "repeat"]
-                    and "MUSIC_SKILL"
-                    not in account_dict["devices"]["media_player"]
-                    .get(key, {})
-                    .get("capabilities", {})
-                ):
-                    _LOGGER.debug(
-                        "%s: Skipping %s for %s",
-                        hide_email(account),
-                        switch_key,
-                        hide_serial(key),
-                    )
-                    continue
-                alexa_client = class_(
-                    account_dict["entities"]["media_player"][key]
-                )  # type: AlexaMediaSwitch
+    # Resolve prerequisites before submitting anything or modifying switch caches.
+    for key, device in media_devices.items():
+        if key not in clients or (can_probe_display(device) and login_obj is None):
+            raise PlatformNotReady(f"Media player {hide_serial(key)} not ready")
+
+    async def async_submit(candidates, *filters):
+        def schedule(selected, update_before_add):
+            # HA schedules an add task. Remember the selected instances after the
+            # callback returns, even while that task is pending. HA owns the
+            # outcome of the task and resets the platform on reload.
+            add_devices_callback(selected, update_before_add)
+            for entity in selected:
+                candidates[id(entity)][1]()
+
+        return await add_devices(
+            hide_email(account),
+            [entity for entity, _ in candidates.values()],
+            schedule,
+            *filters,
+        )
+
+    async def _probe_displays():
+        async def _probe_one(key, device):
+            client = clients.get(key)
+            if client is None or login_obj is None:
+                return key, None
+            try:
+                state = await async_get_display_state(
+                    hass, account_dict, login_obj, device, client
+                )
+            except Exception as err:  # noqa: BLE001
                 _LOGGER.debug(
-                    "%s: Found %s %s switch with status: %s",
-                    hide_email(account),
+                    "%s: Unable to probe display switches: %s",
                     hide_serial(key),
-                    switch_key,
-                    alexa_client.is_on,
+                    err,
                 )
-                devices.append(alexa_client)
-                (
-                    hass.data[DATA_ALEXAMEDIA]["accounts"][account]["entities"][
-                        "switch"
-                    ][key][switch_key]
-                ) = alexa_client
-        else:
-            for alexa_client in hass.data[DATA_ALEXAMEDIA]["accounts"][account][
-                "entities"
-            ]["switch"][key].values():
+                return key, None
+            return key, state
+
+        results = await asyncio.gather(
+            *(
+                _probe_one(key, device)
+                for key, device in list(media_devices.items())
+                if can_probe_display(device)
+            ),
+            return_exceptions=True,
+        )
+        states = {}
+        for result in results:
+            if isinstance(result, BaseException):
+                continue
+            key, state = result
+            if state is not None:
+                states[key] = state
+        return states
+
+    # No event-loop suspension between checking the caches and the three
+    # submissions below: add_devices invokes the callback synchronously.
+    filtered = {}
+    switches_by_echo = entities.setdefault("switch", {})
+    for key, device in media_devices.items():
+        switches = switches_by_echo.setdefault(key, {})
+        switch_types = (
+            (
+                "dnd",
+                DNDSwitch,
+                safe_get(account_dict, ["devices", "switch", key, "dnd"]),
+            ),
+            ("shuffle", ShuffleSwitch, "MUSIC_SKILL" in device.get("capabilities", {})),
+            ("repeat", RepeatSwitch, "MUSIC_SKILL" in device.get("capabilities", {})),
+            (
+                "ascending_alarm",
+                AscendingAlarmSwitch,
+                "ASCENDING_ALARM_VOLUME" in device.get("capabilities", []),
+            ),
+        )
+        for kind, switch_class, supported in switch_types:
+            if supported and kind not in switches:
+                entity = switch_class(clients[key])
+                filtered[id(entity)] = (
+                    entity,
+                    partial(switches.__setitem__, kind, entity),
+                )
+
+    # Keep scheduled plugs and LEDs in the collection the coordinator polls.
+    smart_switches = entities.setdefault("smart_switch", [])
+    known_ids = {entity.unique_id for entity in smart_switches}
+    if account_dict.get("options", {}).get(CONF_EXTENDED_ENTITY_DISCOVERY):
+        hue_emulated_enabled = "emulated_hue" in hass.config.as_dict().get(
+            "components", set()
+        )
+        for details in account_dict["devices"].get("smart_switch", []):
+            unique_id = details["id"]
+            if unique_id in known_ids or (
+                details["is_hue_v1"] and hue_emulated_enabled
+            ):
+                continue
+            entity = SmartSwitch(account_dict["coordinator"], login_obj, details)
+            filtered[id(entity)] = (entity, partial(smart_switches.append, entity))
+            known_ids.add(unique_id)
+
+    leds = {}
+    led_include = _coerce_filter(include_filter)
+    led_exclude = _coerce_filter(exclude_filter)
+    for details in account_dict["devices"].get("aiaqm", []):
+        if not details.get("led_indicator_instance"):
+            continue
+        device_name = _norm_filter_token(details["name"])
+        if (led_include and device_name not in led_include) or (
+            not led_include and device_name in led_exclude
+        ):
+            continue
+        unique_id = f"{details['id']}_led_indicator"
+        if unique_id in known_ids:
+            continue
+        entity = LEDIndicatorSwitch(account_dict["coordinator"], login_obj, details)
+        leds[id(entity)] = (entity, partial(smart_switches.append, entity))
+        known_ids.add(unique_id)
+
+    registration_key = "display_registration_switch"
+
+    async def _register_displays():
+        """Probe display settings and add entities after setup returned."""
+        display_states = await _probe_displays()
+        if not display_states:
+            return
+        for attempt in range(1, DISPLAY_REGISTRATION_ATTEMPTS + 1):
+            if not display_registration_is_current(hass, account, account_dict):
+                return
+            display = {}
+            for key, display_state in display_states.items():
+                if getattr(display_state, "_stopped", False) is True:
+                    continue
+                current = account_dict.get("display_states")
+                if current and current.get(key) is not display_state:
+                    continue
+                switches = switches_by_echo.setdefault(key, {})
+                for kind, setting, switch_class in (
+                    (
+                        "display_power",
+                        SETTING_DISPLAY_POWER,
+                        AlexaDisplayPowerSwitch,
+                    ),
+                    (
+                        "adaptive_brightness",
+                        SETTING_ADAPTIVE_BRIGHTNESS,
+                        AlexaAdaptiveBrightnessSwitch,
+                    ),
+                ):
+                    if kind in switches or not display_state.supports(setting):
+                        continue
+                    entity = switch_class(display_state)
+                    display[id(entity)] = (
+                        entity,
+                        partial(switches.__setitem__, kind, entity),
+                    )
+            if not display:
+                return
+            if await async_submit(display):
+                return
+            if attempt < DISPLAY_REGISTRATION_ATTEMPTS:
                 _LOGGER.debug(
-                    "%s: Skipping already added device: %s",
+                    "%s: Display switches rejected (attempt %s/%s); retrying",
                     hide_email(account),
-                    alexa_client,
+                    attempt,
+                    DISPLAY_REGISTRATION_ATTEMPTS,
                 )
-    # Add Amazon Smart Plug devices
-    switch_entities = safe_get(account_dict, ["devices", "smart_switch"], [])
-    hue_emulated_enabled = "emulated_hue" in hass.config.as_dict().get(
-        "components", set()
-    )
-    if switch_entities and account_dict["options"].get(CONF_EXTENDED_ENTITY_DISCOVERY):
-        for switch_entity in switch_entities:
-            if not (switch_entity["is_hue_v1"] and hue_emulated_enabled):
-                _LOGGER.debug(
-                    "Creating entity %s for a switch with name %s",
-                    hide_serial(switch_entity["id"]),
-                    switch_entity["name"],
-                )
-                coordinator = account_dict["coordinator"]
-                switch = SmartSwitch(
-                    coordinator, account_dict["login_obj"], switch_entity
-                )
-                account_dict["entities"]["smart_switch"].append(switch)
-                devices.append(switch)
-            else:
-                _LOGGER.debug(
-                    "Switch '%s' has not been added because it may originate from emulated_hue",
-                    switch_entity["name"],
-                )
-    return await add_devices(
-        hide_email(account),
-        devices,
-        add_devices_callback,
-        include_filter,
-        exclude_filter,
-    )
+                await asyncio.sleep(DISPLAY_REGISTRATION_RETRY_DELAY)
+        _LOGGER.warning(
+            "%s: Unable to add display switches after %s attempts",
+            hide_email(account),
+            DISPLAY_REGISTRATION_ATTEMPTS,
+        )
+
+    if not await async_submit(filtered, include_filter, exclude_filter):
+        return False
+    if leds and not await async_submit(leds):
+        return False
+
+    # Dashboard discovery has its own retry loop. Check submitted IDs when a
+    # waiter runs because another setup may have queued a waiter for the same Echo.
+    kids_state = async_get_state(hass, account_dict, login_obj)
+    kids_devices = []
+    for key, device in media_devices.items():
+        if device.get("deviceFamily") not in KIDS_CAPABLE_FAMILIES:
+            continue
+        device_type = device.get("deviceType")
+        if not device_type:
+            continue
+        client = clients.get(key)
+        if client is None:
+            # Discovery can add the device after this attempt; the next setup
+            # registers its Kids switch once a media-player client exists.
+            continue
+        kids_state.track(client.device_serial_number, device_type)
+        kids_devices.append(
+            AmazonKidsSwitch(kids_state, login_obj, client, device_type)
+        )
+
+    if kids_devices:
+
+        async def async_add_kids_switches():
+            kids_switches = entities["amazon_kids_switch"]
+            submitted = {entity.unique_id for entity in kids_switches}
+            candidates = {}
+            for entity in kids_devices:
+                if entity.unique_id not in submitted:
+                    candidates[id(entity)] = (
+                        entity,
+                        partial(kids_switches.append, entity),
+                    )
+                    submitted.add(entity.unique_id)
+            return await async_submit(candidates)
+
+        await kids_state.async_add_when_dashboard(async_add_kids_switches)
+        await kids_state.async_start()
+
+    if any(can_probe_display(device) for device in media_devices.values()):
+        previous = account_dict.get(registration_key)
+        if isinstance(previous, asyncio.Task) and not previous.done():
+            previous.cancel()
+        display_task = asyncio.create_task(_register_displays())
+        account_dict[registration_key] = display_task
+        setup_tasks = account_dict.setdefault("display_setup_tasks", set())
+        setup_tasks.add(display_task)
+        display_task.add_done_callback(setup_tasks.discard)
+    return True
 
 
 async def async_setup_entry(hass, config_entry, async_add_devices):
     """Set up the Alexa switch platform by config_entry."""
-    return await async_setup_platform(
-        hass, config_entry.data, async_add_devices, discovery_info=None
+    config = config_entry_config(config_entry)
+    if not await async_setup_platform(
+        hass, config, async_add_devices, discovery_info=None
+    ):
+        raise PlatformNotReady("Unable to schedule Alexa switches")
+    account = config[CONF_EMAIL]
+    account_dict = hass.data[DATA_ALEXAMEDIA]["accounts"][account]
+    added: set[str] = set()
+
+    @callback
+    def update_alarm_switches(event) -> None:
+        """Add a switch per repeating alarm and remove those of deleted alarms.
+
+        One-off alarms stay in Amazon's list, turned off, after they ring, so
+        they get no switch and are left to the alarm services.
+        """
+        if "notifications_refreshed" not in event:
+            return
+        # A media player without an entity id isn't added yet; its alarms wait.
+        clients = [
+            client
+            for client in account_dict["entities"]["media_player"].values()
+            if client.entity_id
+        ]
+        alarms = {
+            f"{client.unique_id}_alarm_{index}": (client, index)
+            for client in clients
+            for index, alarm in safe_get(
+                account_dict,
+                ["notifications", client.device_serial_number, "Alarm"],
+                {},
+            ).items()
+            if alarm_days(alarm)
+        }
+        prefixes = tuple(f"{client.unique_id}_alarm_" for client in clients)
+        registry = er.async_get(hass)
+        for entry in er.async_entries_for_config_entry(registry, config_entry.entry_id):
+            if (
+                entry.domain == "switch"
+                and entry.unique_id.startswith(prefixes)
+                and entry.unique_id not in alarms
+            ):
+                registry.async_remove(entry.entity_id)
+                added.discard(entry.unique_id)
+        new = [
+            AlarmSwitch(account_dict, client, index)
+            for unique_id, (client, index) in alarms.items()
+            if unique_id not in added
+        ]
+        added.update(switch.unique_id for switch in new)
+        async_add_devices(new)
+
+    config_entry.async_on_unload(
+        async_dispatcher_connect(
+            hass, f"{ALEXA_DOMAIN}_{hide_email(account)}"[0:32], update_alarm_switches
+        )
     )
+    # Before the first fetch there is no snapshot, and no alarm is known yet.
+    if "process_timestamp" in account_dict.get("notifications", {}):
+        update_alarm_switches({"notifications_refreshed": True})
+    return True
 
 
 async def async_unload_entry(hass, entry) -> bool:
@@ -161,10 +389,12 @@ async def async_unload_entry(hass, entry) -> bool:
     account = entry.data[CONF_EMAIL]
     _LOGGER.debug("Attempting to unload switch")
     account_dict = hass.data[DATA_ALEXAMEDIA]["accounts"][account]
-    for key, switches in account_dict["entities"]["switch"].items():
-        for device in switches[key].values():
+    for switches in account_dict["entities"]["switch"].values():
+        for device in switches.values():
             _LOGGER.debug("Removing %s", device)
             await device.async_remove()
+    for kids_switch in account_dict["entities"]["amazon_kids_switch"]:
+        await kids_switch.async_remove()
     return True
 
 
@@ -315,7 +545,6 @@ class AlexaMediaSwitch(SwitchDevice, AlexaMedia):
         """Return device_info for device registry."""
         return {
             "identifiers": {(ALEXA_DOMAIN, self._client.unique_id)},
-            "via_device": (ALEXA_DOMAIN, self._client.unique_id),
         }
 
     @property
@@ -346,11 +575,6 @@ class DNDSwitch(AlexaMediaSwitch):
     def icon(self):
         """Return the icon of the switch."""
         return super()._icon("mdi:minus-circle", "mdi:minus-circle-off")
-
-    @property
-    def entity_category(self):
-        """Return the entity category of the switch."""
-        return EntityCategory.CONFIG
 
     def _handle_event(self, event):
         """Handle events."""
@@ -390,11 +614,6 @@ class ShuffleSwitch(AlexaMediaSwitch):
         """Return the icon of the switch."""
         return super()._icon("mdi:shuffle", "mdi:shuffle-disabled")
 
-    @property
-    def entity_category(self):
-        """Return the entity category of the switch."""
-        return EntityCategory.CONFIG
-
 
 class RepeatSwitch(AlexaMediaSwitch):
     """Representation of a Alexa Media Repeat switch."""
@@ -411,13 +630,66 @@ class RepeatSwitch(AlexaMediaSwitch):
         """Return the icon of the switch."""
         return super()._icon("mdi:repeat", "mdi:repeat-off")
 
+
+class AscendingAlarmSwitch(SwitchDevice, AlexaMedia):
+    """Representation of an Alexa ascending alarm switch."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "ascending_alarm"
+    _attr_icon = "mdi:alarm-plus"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, client):
+        """Initialize the Alexa switch."""
+        self._client = client
+        self._attr_unique_id = f"{client.unique_id}_ascending_alarm"
+        self._attr_device_info = {"identifiers": {(ALEXA_DOMAIN, client.unique_id)}}
+        super().__init__(client, client._login)
+
     @property
-    def entity_category(self):
-        """Return the entity category of the switch."""
-        return EntityCategory.CONFIG
+    def _device(self) -> dict:
+        return self.hass.data[DATA_ALEXAMEDIA]["accounts"][self.email]["devices"][
+            "media_player"
+        ].get(self._client.device_serial_number, {})
+
+    @property
+    def available(self):
+        """Return the availability of the switch."""
+        return self._client.available and self.is_on is not None
+
+    @property
+    def is_on(self):
+        """Return true if alarms start quietly and get louder."""
+        return self._device.get("ascending_alarm")
+
+    @_catch_login_errors
+    async def _set_ascending_alarm(self, enabled: bool) -> None:
+        device = self._device
+        if not await AlexaAPI.set_ascending_alarm(
+            self._login,
+            self._client.device_serial_number,
+            device["deviceType"],
+            enabled,
+        ):
+            raise HomeAssistantError(
+                f"Could not set ascending alarm on {self._client.device_name}"
+            )
+        device["ascending_alarm"] = enabled
+        self.async_write_ha_state()
+
+    async def async_turn_on(self, **kwargs):
+        """Turn on ascending alarm."""
+        await self._set_ascending_alarm(True)
+
+    async def async_turn_off(self, **kwargs):
+        """Turn off ascending alarm."""
+        await self._set_ascending_alarm(False)
 
 
 class SmartSwitch(CoordinatorEntity, SwitchDevice):
+    _attr_has_entity_name = True
+    _attr_name = None
+
     def __init__(self, coordinator, login, details):
         """Initialize alexa light entity."""
         super().__init__(coordinator)
@@ -434,9 +706,17 @@ class SmartSwitch(CoordinatorEntity, SwitchDevice):
         self._requested_power = None
 
     @property
-    def name(self):
+    def device_name(self):
         """Return name."""
         return self._name
+
+    @property
+    def device_info(self):
+        """Return device information for the smart switch."""
+        return {
+            "identifiers": {(ALEXA_DOMAIN, self.alexa_entity_id)},
+            "name": self._name,
+        }
 
     @property
     def unique_id(self):
@@ -500,3 +780,230 @@ class SmartSwitch(CoordinatorEntity, SwitchDevice):
     async def async_turn_off(self, **kwargs):  # pylint:disable=unused-argument
         """Turn off."""
         await self._set_state(False)
+
+
+class LEDIndicatorSwitch(CoordinatorEntity, SwitchDevice):
+    """The writable LED toggle advertised by an Amazon Air Quality Monitor."""
+
+    _attr_has_entity_name = True
+    _attr_name = "LED Indicator"
+    _attr_icon = "mdi:led-on"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator, login, details):
+        """Bind control and state to the discovered AQM capability."""
+        super().__init__(coordinator)
+        self._login = login
+        self.alexa_entity_id = details["id"]
+        self._instance = details["led_indicator_instance"]
+        self._endpoint_id = None
+        self._attr_unique_id = f"{self.alexa_entity_id}_led_indicator"
+        serial = details["device_serial"]
+        self._attr_device_info = {
+            "identifiers": {(ALEXA_DOMAIN, serial)},
+            "serial_number": serial,
+            "manufacturer": "Amazon",
+            "model": "Indoor Air Quality Monitor",
+            "name": details["name"],
+        }
+
+    @property
+    def is_on(self):
+        """Read only this instance; an absent state remains unknown."""
+        state = parse_value_from_coordinator(
+            self.coordinator,
+            self.alexa_entity_id,
+            "Alexa.ToggleController",
+            "toggleState",
+            instance=self._instance,
+        )
+        return state == "ON" if state in ("ON", "OFF") else None
+
+    @property
+    def available(self):
+        """Require successful polling and a known LED state."""
+        return super().available and self.is_on is not None
+
+    @_catch_login_errors
+    async def _set_state(self, power_on):
+        try:
+            if self._endpoint_id is None:
+                self._endpoint_id = await resolve_endpoint_id(
+                    self._login, self.alexa_entity_id
+                )
+            await set_led_state(
+                self._login, self._endpoint_id, self._instance, power_on
+            )
+        except Exception:  # pylint: disable=broad-except
+            # Re-resolve on the next attempt; preserve the original error.
+            self._endpoint_id = None
+            raise
+        await self.coordinator.async_request_refresh()
+
+    async def async_turn_on(self, **kwargs):
+        """Enable the indicator."""
+        await self._set_state(True)
+
+    async def async_turn_off(self, **kwargs):
+        """Disable the indicator."""
+        await self._set_state(False)
+
+
+class AmazonKidsSwitch(SwitchDevice):
+    """Amazon Kids (child mode) switch for an Echo device.
+
+    Turning it on assigns the Echo to a child profile: the one currently
+    assigned, else the last one used for that device, else the household's
+    first child. Use the "Amazon Kids child" select to pick a specific child.
+    """
+
+    _attr_has_entity_name = True
+    _attr_name = "Amazon Kids"
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_icon = "mdi:account-child"
+    _attr_should_poll = False
+
+    def __init__(self, kids_state, login, client, device_type: str) -> None:
+        """Initialize the Amazon Kids switch."""
+        self._kids = kids_state
+        self._login = login
+        self._client = client
+        self._serial = client.device_serial_number
+        self._device_type = device_type
+
+    @property
+    def unique_id(self):
+        """Return the unique id, scoped to the account like the media player."""
+        return f"{self._client.unique_id}_amazon_kids_switch"
+
+    @property
+    def is_on(self):
+        """Return whether Amazon Kids is active."""
+        return self._kids.state(self._serial)["kids"]
+
+    @property
+    def available(self):
+        """Return whether the state is known."""
+        return self._kids.state(self._serial)["kids"] is not None
+
+    @property
+    def device_info(self):
+        """Attach to the Echo device."""
+        return {
+            "identifiers": {(ALEXA_DOMAIN, self._client.unique_id)},
+        }
+
+    async def async_added_to_hass(self):
+        """Subscribe to shared Amazon Kids state updates."""
+        self.async_on_remove(self._kids.async_add_listener(self.async_write_ha_state))
+
+    @_catch_login_errors
+    async def async_turn_on(self, **kwargs):
+        """Assign the Echo to a child profile."""
+        child_id = self._kids.default_child_id(self._serial)
+        if not child_id:
+            raise HomeAssistantError(
+                "No Amazon Kids child profile found for this Amazon account"
+            )
+        await AlexaAPI.enable_child_mode(
+            self._login, self._serial, self._device_type, child_id
+        )
+        await self._kids.async_refresh()
+
+    @_catch_login_errors
+    async def async_turn_off(self, **kwargs):
+        """Release the Echo from its child profile."""
+        await AlexaAPI.disable_child_mode(self._login, self._serial, self._device_type)
+        await self._kids.async_refresh()
+
+
+class AlarmSwitch(SwitchDevice):
+    """A repeating Echo alarm, on while it's enabled."""
+
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:alarm"
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_should_poll = False
+
+    def __init__(self, account_dict, client, index: str) -> None:
+        """Initialize the alarm switch."""
+        self._account_dict = account_dict
+        self._client = client
+        self._index = index
+        self._attr_unique_id = f"{client.unique_id}_alarm_{index}"
+        self._attr_device_info = {"identifiers": {(ALEXA_DOMAIN, client.unique_id)}}
+        self._attr_name = f"Alarm {self._time}"
+        # What the last toggle set, until the next notifications refresh.
+        self._pending: bool | None = None
+
+    @property
+    def _alarm(self) -> dict:
+        return safe_get(
+            self._account_dict,
+            ["notifications", self._client.device_serial_number, "Alarm", self._index],
+            {},
+        )
+
+    @property
+    def _time(self) -> str:
+        return (self._alarm.get("originalTime") or "")[:5]
+
+    @property
+    def available(self):
+        """Return whether the alarm still exists."""
+        return self._client.available and bool(self._alarm)
+
+    @property
+    def is_on(self):
+        """Return whether the alarm is enabled."""
+        if self._pending is not None:
+            return self._pending
+        return self._alarm.get("status") in ("ON", "SNOOZED")
+
+    @property
+    def extra_state_attributes(self):
+        """Return the alarm's id, time and repeat days."""
+        return {
+            "alarm_id": self._alarm.get("id"),
+            "time": self._time,
+            "days": alarm_days(self._alarm),
+        }
+
+    async def async_added_to_hass(self):
+        """Follow the notifications snapshot and the Echo's availability."""
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass,
+                f"{ALEXA_DOMAIN}_{hide_email(self._client._login.email)}"[0:32],
+                self._handle_event,
+            )
+        )
+
+    @callback
+    def _handle_event(self, event):
+        if "notifications_refreshed" in event:
+            self._pending = None
+            if self._alarm:
+                # The time can be changed in the Alexa app, keeping the alarm.
+                self._attr_name = f"Alarm {self._time}"
+        # Other events can mean the Echo went offline or came back.
+        self.schedule_update_ha_state()
+
+    async def _set_alarm(self, service: str, state: bool) -> None:
+        await self.hass.services.async_call(
+            ALEXA_DOMAIN,
+            service,
+            {ATTR_ENTITY_ID: self._client.entity_id, ATTR_ALARM_ID: self._index},
+            blocking=True,
+            context=self._context,
+        )
+        self._pending = state
+        self.async_write_ha_state()
+
+    async def async_turn_on(self, **kwargs):
+        """Enable the alarm."""
+        await self._set_alarm(SERVICE_ENABLE_ALARM, True)
+
+    async def async_turn_off(self, **kwargs):
+        """Disable the alarm."""
+        await self._set_alarm(SERVICE_DISABLE_ALARM, False)

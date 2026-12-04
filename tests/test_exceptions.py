@@ -1,6 +1,8 @@
 """Test the exceptions module."""
 
-from custom_components.alexa_media.exceptions import (
+import pytest
+
+from custom_components.alexa_media_secure.exceptions import (
     EmptyDataException,
     ForbiddenException,
     LoginForbiddenException,
@@ -8,7 +10,6 @@ from custom_components.alexa_media.exceptions import (
     TimeoutException,
     UnexpectedApiException,
 )
-import pytest
 
 
 def test_empty_data_exception():

@@ -15,6 +15,7 @@ import subprocess
 from typing import Any, Optional
 import urllib.request
 
+from alexapy import AlexapyLoginError
 from homeassistant import util
 from homeassistant.components import media_source
 from homeassistant.components.media_player import MediaPlayerEntity as MediaPlayerDevice
@@ -22,6 +23,7 @@ from homeassistant.components.media_player.browse_media import (
     async_process_play_media_url,
 )
 from homeassistant.components.media_player.const import (
+    ATTR_GROUP_MEMBERS,
     ATTR_MEDIA_ANNOUNCE,
     MediaPlayerEntityFeature,
     MediaPlayerState,
@@ -29,8 +31,9 @@ from homeassistant.components.media_player.const import (
     RepeatMode,
 )
 from homeassistant.const import CONF_EMAIL, CONF_NAME, CONF_PASSWORD, STATE_UNAVAILABLE
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryNotReady, ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.discovery import async_load_platform
 from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect,
@@ -61,7 +64,14 @@ from .const import (
     UPLOAD_PATH,
 )
 from .exceptions import TimeoutException
-from .helpers import _catch_login_errors, add_devices, is_http2_enabled, safe_get
+from .helpers import (
+    _catch_login_errors,
+    add_devices,
+    config_entry_config,
+    is_http2_enabled,
+    report_relogin_required,
+    safe_get,
+)
 
 SUPPORT_ALEXA = (
     MediaPlayerEntityFeature.PAUSE
@@ -161,9 +171,17 @@ async def async_setup_platform(hass, config, add_devices_callback, discovery_inf
                 alexa_client,
             )
     result = await add_devices(hide_email(account), devices, add_devices_callback)
+    if result and devices and account_dict.get("account_sensor_forwarded"):
+        from .sensor import async_setup_platform as setup_sensors
+
+        sensor_adder = account_dict.get("sensor_add_devices")
+        if sensor_adder:
+            await setup_sensors(hass, config, sensor_adder)
     if result and entry_setup:
         _LOGGER.debug("Detected config entry already setup, using load platform")
         for component in DEPENDENT_ALEXA_COMPONENTS:
+            if component == "sensor" and account_dict.get("account_sensor_forwarded"):
+                continue
             hass.async_create_task(
                 async_load_platform(
                     hass,
@@ -179,18 +197,20 @@ async def async_setup_platform(hass, config, add_devices_callback, discovery_inf
 async def async_setup_entry(hass, config_entry, async_add_devices):
     """Set up the Alexa media player platform by config_entry."""
     if await async_setup_platform(
-        hass, config_entry.data, async_add_devices, discovery_info=None
+        hass, config_entry_config(config_entry), async_add_devices, discovery_info=None
     ):
         account = config_entry.data[CONF_EMAIL]
         account_dict = hass.data[DATA_ALEXAMEDIA]["accounts"][account]
         for component in DEPENDENT_ALEXA_COMPONENTS:
+            if component == "sensor" and account_dict.get("account_sensor_forwarded"):
+                continue
             try:
                 entry_setup = len(account_dict["entities"][component])
             except (TypeError, KeyError):
                 entry_setup = 1
             if entry_setup or component == "notify":
                 _LOGGER.debug("%s: Loading %s", hide_email(account), component)
-                cleaned_config = config_entry.data.copy()
+                cleaned_config = config_entry_config(config_entry)
                 cleaned_config.pop(CONF_PASSWORD, None)
                 # CONF_PASSWORD contains sensitive info which is no longer needed
                 hass.async_create_task(
@@ -232,6 +252,14 @@ async def async_unload_entry(hass, entry) -> bool:
 class AlexaClient(MediaPlayerDevice, AlexaMedia):
     """Representation of a Alexa device."""
 
+    _attr_has_entity_name = True
+    _attr_name = None
+
+    # Keep message text out of the recorder
+    _unrecorded_attributes = frozenset(
+        {"last_message", "last_message_type", "last_message_timestamp"}
+    )
+
     def __init__(self, device, login, second_account_index=0):
         """Initialize the Alexa device."""
         super().__init__(self, login)
@@ -248,6 +276,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
         self._device_name = None
         self._device_serial_number = None
         self._device_type = None
+        self._device_type_friendly_name = None
         self._device_family = None
         self._device_owner_customer_id = None
         self._software_version = None
@@ -284,6 +313,8 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
         self._last_called_timestamp = None
         self._last_called_summary = None
         self._last_called_response = None
+        # Last notify message
+        self._last_message = None
         # Do not Disturb state
         self._dnd = None
         # Polling state
@@ -543,9 +574,9 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
                 _LOGGER.debug(
                     "%s: Updating '%s' Bluetooth_state",
                     hide_email(self._login.email),
-                    self.name,
+                    self.device_name,
                 )
-                if self._connected_bluetooth:
+                if self._has_connected_bluetooth_source:
                     if (
                         not self._session
                         or self._session.get("mediaId") != "BluetoothMediaId"
@@ -622,29 +653,21 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
                     self._session["mainArt"]["iconId"] = "bluetooth-art"
 
                     self._set_attrs(self._session)
+                    self._session["_bluetooth_fallback"] = True
 
-                else:
-                    # This executes when self._connected_bluetooth evaluates to None/False
+                elif self._session and self._session.get("_bluetooth_fallback"):
+                    # Clear the old Bluetooth session, not native Echo playback.
                     _LOGGER.debug(
                         "%s: Cleaning up Bluetooth state and session for %s",
                         hide_email(self._login.email),
-                        self.name,
+                        self.device_name,
                     )
 
-                    # Clear out media detail instance variables completely
-                    self._clear_media_details()
-
-                    # explicit resets to prevent stale data leakages
-                    self._media_artist = None
-                    self._media_album_name = None
-                    self._media_title = None
-                    self._media_pos = None
-                    self._media_duration = None
-
-                    # Teardown session tracking and push state back to IDLE
+                    self._player_info = None
                     self._session = None
-                    self._connected_bluetooth = None
-                    self._media_player_state = "IDLE"
+                    self._set_attrs({})
+                    self._attr_supported_features = SUPPORT_ALEXA
+                    await self.refresh(no_throttle=True)
 
                 if self.hass and self.schedule_update_ha_state:
                     self.schedule_update_ha_state()
@@ -656,7 +679,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
                     _LOGGER.debug(
                         "%s: %s state update: %s",
                         hide_email(self._login.email),
-                        self.name,
+                        self.device_name,
                         player_state["audioPlayerState"],
                     )
                     if player_state["audioPlayerState"] == "PLAYING":
@@ -678,7 +701,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
                     _LOGGER.debug(
                         "%s: %s media update: %s",
                         hide_email(self._login.email),
-                        self.name,
+                        self.device_name,
                         player_state["mediaReferenceId"],
                     )
                     await self.async_update()
@@ -687,7 +710,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
                     _LOGGER.debug(
                         "%s: %s volume updated: %s",
                         hide_email(self._login.email),
-                        self.name,
+                        self.device_name,
                         player_state["volumeSetting"],
                     )
                     if self._session:
@@ -717,7 +740,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
                 _LOGGER.debug(
                     "%s: %s checking for potential state update due to push activity on %s",
                     hide_email(self._login.email),
-                    self.name,
+                    self.device_name,
                     hide_serial(event_serial),
                 )
                 # allow delay before trying to refresh to avoid http 400 errors
@@ -757,7 +780,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
                     _LOGGER.debug(
                         "%s: %s repeat updated to: %s %s",
                         hide_email(self._login.email),
-                        self.name,
+                        self.device_name,
                         self._repeat,
                         queue_state["loopMode"],
                     )
@@ -769,7 +792,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
                     _LOGGER.debug(
                         "%s: %s shuffle updated to: %s %s",
                         hide_email(self._login.email),
-                        self.name,
+                        self.device_name,
                         self._shuffle,
                         queue_state["playBackOrder"],
                     )
@@ -837,6 +860,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
             self._device_name = device["accountName"]
             self._device_family = device["deviceFamily"]
             self._device_type = device["deviceType"]
+            self._device_type_friendly_name = device.get("deviceTypeFriendlyName")
             self._device_serial_number = device["serialNumber"]
             self._app_device_list = device["appDeviceList"]
             self._device_owner_customer_id = device["deviceOwnerCustomerId"]
@@ -850,6 +874,25 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
             self._timezone = device["timeZoneId"] if "timeZoneId" in device else "UTC"
             self._dnd = device["dnd"] if "dnd" in device else None
             self._set_authentication_details(device["auth_info"])
+            if self.hass and (entry := self.device_entry):
+                try:
+                    info = self.device_info
+                    metadata = {
+                        key: info[key]
+                        for key in ("model", "model_id", "hw_version")
+                        if getattr(entry, key) != info[key]
+                    }
+                    if metadata:
+                        registry = dr.async_get(self.hass)
+                        self.device_entry = registry.async_update_device(
+                            entry.id, **metadata
+                        )
+                except (AttributeError, KeyError, TypeError) as ex:
+                    _LOGGER.debug(
+                        "%s: Unable to update device registry metadata: %s",
+                        self.account,
+                        ex,
+                    )
         session = None
         api_call = False
         if self.available:
@@ -912,6 +955,11 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
                     parent_session = parent.session
                 if parent_session:
                     session = parent_session.copy()
+                    # Remember the group, so commands still reach it once it pauses
+                    session["dopplerId"] = {
+                        "deviceSerialNumber": self.device_serial_number,
+                        "parentSerialNumber": playing_parents[0],
+                    }
                     session["isPlayingInLemur"] = False
                     session["lemurVolume"] = None
                     if parent_session.get("lemurVolume") and self.device_serial_number:
@@ -1092,6 +1140,17 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
                     return device["friendlyName"]
         return source
 
+    @property
+    def _has_connected_bluetooth_source(self) -> bool:
+        """Return whether a connected peer advertises A2DP-SOURCE."""
+        devices = (self._bluetooth_state or {}).get("pairedDeviceList") or []
+
+        return any(
+            device.get("connected") is True
+            and "A2DP-SOURCE" in (device.get("profiles") or [])
+            for device in devices
+        )
+
     def _get_bluetooth_list(self):
         sources = []
         if self._bluetooth_state.get("pairedDeviceList"):
@@ -1187,7 +1246,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
         )
 
     @property
-    def name(self):
+    def device_name(self):
         """Return the name of the device."""
         return self._device_name
 
@@ -1195,6 +1254,75 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
     def device_serial_number(self):
         """Return the machine identifier of the device."""
         return self._device_serial_number
+
+    @property
+    def cluster_members(self):
+        """Return the serial numbers of the group members."""
+        return self._cluster_members or []
+
+    @property
+    def group_members(self) -> list[str] | None:
+        """Return the players that play together with this one, group first.
+
+        A speaker group or stereo/subwoofer pair lists itself and then its
+        members. A member lists the group whose session it currently mirrors,
+        and nothing while it plays on its own. When that group is a pair
+        following a larger group, every player in the chain lists the larger
+        group, including the pair's speakers. Nothing is listed unless the
+        group is playing or paused, so an idle group never claims a speaker
+        that is playing something else.
+        """
+        if not self.hass:
+            return None
+        group = self._get_session_parent() or (self if self._cluster_members else None)
+        if not group:
+            return None
+        seen = {group.device_serial_number}
+        while (
+            (parent := group._get_session_parent())
+            and parent._is_active_group()
+            and parent.device_serial_number not in seen
+        ):
+            group = parent
+            seen.add(group.device_serial_number)
+        if not group._is_active_group():
+            return None
+        players = safe_get(
+            self.hass.data,
+            [
+                DATA_ALEXAMEDIA,
+                "accounts",
+                self._login.email,
+                "entities",
+                "media_player",
+            ],
+            {},
+        )
+        members: list[str] = []
+        visited = {group.device_serial_number}
+        pending = [(serial, group) for serial in group.cluster_members]
+        # Nested groups append their members while the list is being walked.
+        for serial, container in pending:
+            if serial in visited or not (player := players.get(serial)):
+                continue
+            visited.add(serial)
+            if player._is_listable():
+                members.append(player.entity_id)
+            if player.cluster_members and player._get_session_parent() is container:
+                pending.extend((child, player) for child in player.cluster_members)
+        return [group.entity_id, *members] if members else None
+
+    def _is_listable(self) -> bool:
+        """Return whether this player can appear in group_members."""
+        # A disabled entity keeps its entity_id, so check hass and enabled too.
+        return bool(self.hass and self.enabled and self.entity_id)
+
+    def _is_active_group(self) -> bool:
+        """Return whether this group can lead a group_members list."""
+        return self._is_listable() and self.state in (
+            MediaPlayerState.PLAYING,
+            MediaPlayerState.PAUSED,
+        )
 
     @property
     def session(self):
@@ -1209,7 +1337,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
 
         # Fix: Intercept and explicitly return standard Home Assistant player states
         # based on Amazon's streaming state string profile
-        if self._connected_bluetooth and self._bluetooth_state:
+        if self._has_connected_bluetooth_source:
             streaming_state = self._bluetooth_state.get("streamingState")
             if streaming_state == "MUSIC":
                 return MediaPlayerState.PLAYING
@@ -1312,7 +1440,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
                     _LOGGER.debug(
                         "%s: %s playing; scheduling update in %s seconds",
                         hide_email(email),
-                        self.name,
+                        self.device_name,
                         PLAY_SCAN_INTERVAL,
                     )
                     async_call_later(
@@ -1326,7 +1454,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
                     _LOGGER.debug(
                         "%s: Disabling polling and scheduling last update in 300 seconds for %s",
                         hide_email(email),
-                        self.name,
+                        self.device_name,
                     )
                     async_call_later(
                         self.hass,
@@ -1337,7 +1465,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
                     _LOGGER.debug(
                         "%s: Disabling polling for %s",
                         hide_email(email),
-                        self.name,
+                        self.device_name,
                     )
         else:
             self._should_poll = False
@@ -1354,7 +1482,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
     @property
     def media_artist(self):
         """Return the artist of current playing media, music track only."""
-        if self._connected_bluetooth:
+        if self._has_connected_bluetooth_source:
             source_name = self._source or self._connected_bluetooth
             # Intercept if it's empty, None, or explicitly stuck on Amazon's generic boot string
             if not self._media_artist or self._media_artist == "Streaming":
@@ -1364,7 +1492,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
     @property
     def media_album_name(self):
         """Return the album name of current playing media, music track only."""
-        if self._connected_bluetooth and self._source:
+        if self._has_connected_bluetooth_source and self._source:
             return None
         return self._media_album_name
 
@@ -1372,14 +1500,14 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
     def media_duration(self):
         """Return the duration of current playing media in seconds."""
         # Fix: Force None to stop Home Assistant core from falling back to zero-bound tracking
-        if self._connected_bluetooth:
+        if self._has_connected_bluetooth_source:
             return None
         return self._media_duration
 
     @property
     def media_position(self):
         """Return the position of current playing media in seconds."""
-        if self._connected_bluetooth:
+        if self._has_connected_bluetooth_source:
             return None
         return self._media_pos
 
@@ -1491,6 +1619,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
     def repeat_state(self, state):
         """Set the Repeat state."""
         self._repeat = state
+        self._attr_repeat = RepeatMode.ALL if self._repeat else RepeatMode.OFF
         self.schedule_update_ha_state()
 
     @_catch_login_errors
@@ -1544,20 +1673,52 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
             else:
                 await self.alexa_api.set_volume(0)
         else:
-            if self._saved_volume is not None:
-                if self.hass:
-                    self.hass.async_create_task(
-                        self.alexa_api.set_volume(self._saved_volume)
-                    )
-                else:
-                    await self.alexa_api.set_volume(self._saved_volume)
+            volume = self._saved_volume
+            if volume is None:
+                # alexapy expects 0..1 levels; use a mid-level default when no
+                # volume was stored (e.g. muted before a restart).
+                volume = 0.5
+                _LOGGER.debug(
+                    "%s: No previous volume stored; unmuting to %s",
+                    self.entity_id,
+                    volume,
+                )
+            if self.hass:
+                self.hass.async_create_task(self.alexa_api.set_volume(volume))
             else:
-                if self.hass:
-                    self.hass.async_create_task(self.alexa_api.set_volume(50))
-                else:
-                    await self.alexa_api.set_volume(50)
+                await self.alexa_api.set_volume(volume)
         if not is_http2_enabled(self.hass, self._login.email):
             await self.async_update()
+
+    def _get_session_parent(self) -> Optional["AlexaClient"]:
+        """Return the group whose playing or paused session this device mirrors.
+
+        Neither is used while this device is showing or streaming Bluetooth
+        audio of its own. A playing group is otherwise always used, and a paused
+        one unless this device has left the group.
+        """
+        streaming_bluetooth = (
+            self._connected_bluetooth
+            and (self._bluetooth_state or {}).get("streamingState") == "MUSIC"
+        ) or (self._session or {}).get("mediaId") == "BluetoothMediaId"
+        if streaming_bluetooth:
+            return None
+        if self._playing_parent:
+            return self._playing_parent
+        parent_serial = safe_get(
+            self._player_info or self._session, ["dopplerId", "parentSerialNumber"]
+        )
+        if not self.hass or parent_serial not in (self._parent_clusters or []):
+            return None
+        parent = self.hass.data[DATA_ALEXAMEDIA]["accounts"][self._login.email][
+            "entities"
+        ]["media_player"].get(parent_serial)
+        if parent and parent.state in (
+            MediaPlayerState.PLAYING,
+            MediaPlayerState.PAUSED,
+        ):
+            return parent
+        return None
 
     @_catch_login_errors
     async def async_media_play(self):
@@ -1570,18 +1731,18 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
         _LOGGER.debug(
             "%s: %s sending PLAY command; state=%s media_id=%s",
             hide_email(self._login.email),
-            self.name,
+            self.device_name,
             self.state,
             self._session.get("mediaId") if self._session else None,
         )
-        if self._playing_parent:
-            await self._playing_parent.async_media_play()
+        if parent := self._get_session_parent():
+            await parent.async_media_play()
         else:
             is_bt = self._session and self._session.get("mediaId") == "BluetoothMediaId"
             _LOGGER.debug(
                 "%s: %s PLAY precheck: is_bt=%s state=%s media_id=%s transport=%s",
                 hide_email(self._login.email),
-                self.name,
+                self.device_name,
                 is_bt,
                 self.state,
                 self._session.get("mediaId") if self._session else None,
@@ -1591,7 +1752,7 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
             _LOGGER.debug(
                 "%s: %s PLAY result: %s",
                 hide_email(self._login.email),
-                self.name,
+                self.device_name,
                 result,
             )
         if not is_http2_enabled(self.hass, self._login.email):
@@ -1605,8 +1766,8 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
             and self.available
         ):
             return
-        if self._playing_parent:
-            await self._playing_parent.async_media_pause()
+        if parent := self._get_session_parent():
+            await parent.async_media_pause()
         else:
             if self.hass:
                 self.hass.async_create_task(self.alexa_api.pause())
@@ -1671,8 +1832,8 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
             and self.available
         ):
             return
-        if self._playing_parent:
-            await self._playing_parent.async_media_next_track()
+        if parent := self._get_session_parent():
+            await parent.async_media_next_track()
         else:
             if self.hass:
                 self.hass.async_create_task(self.alexa_api.next())
@@ -1689,8 +1850,8 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
             and self.available
         ):
             return
-        if self._playing_parent:
-            await self._playing_parent.async_media_previous_track()
+        if parent := self._get_session_parent():
+            await parent.async_media_previous_track()
         else:
             if self.hass:
                 self.hass.async_create_task(self.alexa_api.previous())
@@ -1757,6 +1918,71 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
             await self.alexa_api.send_dropin_notification(
                 message, customer_id=self._customer_id, **kwargs
             )
+
+    @callback
+    def async_set_last_message(
+        self,
+        message: str,
+        message_type: str,
+        title: Optional[str] = None,
+        method: Optional[str] = None,
+    ) -> None:
+        """Store the last TTS or announcement notify sent to this device."""
+        if not message:
+            return
+        self._last_message = {
+            "message": message,
+            "type": message_type,
+            "title": title,
+            "method": method,
+            "timestamp": util.dt.utcnow(),
+        }
+        if self.hass and self.entity_id:
+            self.async_write_ha_state()
+
+    async def async_repeat_last_message(self) -> None:
+        """Send the last TTS or announcement to this device again."""
+        if not self._last_message:
+            raise ServiceValidationError(f"No message to repeat on {self.entity_id}")
+        if not self.available:
+            raise ServiceValidationError(
+                f"Can't repeat the last message, {self.entity_id} is unavailable"
+            )
+        account = self.hass.data[DATA_ALEXAMEDIA].get("accounts", {}).get(self.email)
+        if account is None:
+            raise ServiceValidationError(f"No account found for {self.entity_id}")
+        queue_delay = account["options"].get(CONF_QUEUE_DELAY, DEFAULT_QUEUE_DELAY)
+        message = self._last_message["message"]
+        # The async_send_* methods don't wait for the request, so call alexapy
+        self.check_login_changes()
+        if self._last_message["type"] == "announce":
+            send = self.alexa_api.send_announcement(
+                message,
+                customer_id=self._customer_id,
+                targets=[self.device_serial_number],
+                title=self._last_message["title"],
+                method=self._last_message["method"],
+                queue_delay=queue_delay,
+            )
+        else:
+            send = self.alexa_api.send_tts(
+                message, customer_id=self._customer_id, queue_delay=queue_delay
+            )
+
+        async def _send() -> None:
+            """Report a login error even when the caller is cancelled."""
+            nonlocal login_error
+            try:
+                await send
+            except AlexapyLoginError as err:
+                report_relogin_required(self.hass, self._login, self.email)
+                login_error = err
+
+        login_error: AlexapyLoginError | None = None
+        # Cancelling alexapy mid-queue would send the message with a later one
+        await asyncio.shield(self.hass.async_create_task(_send()))
+        if login_error is not None:
+            raise login_error
 
     @_catch_login_errors
     async def async_play_tts_cloud_say(self, public_url, media_id, **kwargs):
@@ -2003,7 +2229,9 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
     @property
     def extra_state_attributes(self):
         """Return the state attributes."""
+        last_message = self._last_message or {}
         attr = {
+            "locale": self._locale,
             "available": self.available,
             "last_called": self._last_called,
             "last_called_timestamp": self._last_called_timestamp,
@@ -2013,7 +2241,14 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
             "bluetooth_list": self._bluetooth_list,
             "history_records": self._history_records,
             "previous_volume": self._previous_volume,
+            "last_message": last_message.get("message"),
+            "last_message_type": last_message.get("type"),
+            "last_message_timestamp": last_message.get("timestamp"),
         }
+        # Home Assistant only reports group_members for players that support
+        # join/unjoin, which Alexa groups cannot do, so report it here.
+        if group_members := self.group_members:
+            attr[ATTR_GROUP_MEMBERS] = group_members
         return attr
 
     @property
@@ -2032,16 +2267,43 @@ class AlexaClient(MediaPlayerDevice, AlexaMedia):
                 - `name`: device display name
                 - `manufacturer`: device manufacturer (always "Amazon")
                 - `model`: device model string
+                - `model_id`: Amazon's internal device type
+                - `hw_version`: hardware generation, when explicitly described
                 - `serial_number`: device serial number (unique_id)
                 - `sw_version`: software version
         """
+        friendly_name = self._device_type_friendly_name
+        model = (
+            friendly_name.strip()
+            if isinstance(friendly_name, str) and friendly_name.strip()
+            else MODEL_IDS.get(
+                self._device_type, f"{self._device_family} {self._device_type}"
+            )
+        )
+        # Only split explicit generation suffixes; model numbers (e.g. Show 8)
+        # and unrecognized descriptions must remain intact.
+        generation = re.fullmatch(
+            r"(?P<model>.+?)\s+\((?:Gen\s*(?P<gen>[1-9]\d*)|"
+            r"(?P<ordinal>[1-9]\d*)(?:st|nd|rd|th)\s+Gen(?:eration)?)\)",  # codespell:ignore nd
+            model,
+            re.IGNORECASE,
+        )
+        hw_version = None
+        if generation:
+            number = int(generation["gen"] or generation["ordinal"])
+            suffixes = {1: "st", 2: "nd", 3: "rd"}  # codespell:ignore nd
+            suffix = (
+                "th" if 10 <= number % 100 <= 20 else suffixes.get(number % 10, "th")
+            )
+            model = generation["model"].strip()
+            hw_version = f"{number}{suffix} Gen"
         return {
             "identifiers": {(ALEXA_DOMAIN, self.unique_id)},
-            "name": self.name,
+            "name": self.device_name,
             "manufacturer": "Amazon",
-            "model": MODEL_IDS.get(
-                self._device_type, f"{self._device_family} {self._device_type}"
-            ),
+            "model": model,
+            "model_id": self._device_type,
+            "hw_version": hw_version,
             "serial_number": self.device_serial_number,
             "sw_version": self._software_version,
         }

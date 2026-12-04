@@ -4,9 +4,16 @@ Tests the sensor functionality using pytest-homeassistant-custom-component.
 """
 
 import datetime
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from custom_components.alexa_media.sensor import AlexaMediaNotificationSensor
+import pytest
+
+from custom_components.alexa_media_secure.sensor import (
+    AlarmSensor,
+    AlexaMediaNotificationSensor,
+    TemperatureSensor,
+)
 
 
 class TestUpdateRecurringAlarm:
@@ -66,10 +73,11 @@ class TestUpdateRecurringAlarm:
 
         with (
             patch(
-                "custom_components.alexa_media.sensor.dt.now", return_value=future_time
+                "custom_components.alexa_media_secure.sensor.dt.now",
+                return_value=future_time,
             ),
             patch(
-                "custom_components.alexa_media.sensor.RECURRING_PATTERN_ISO_SET",
+                "custom_components.alexa_media_secure.sensor.RECURRING_PATTERN_ISO_SET",
                 {"XXXX-WXX-5": recurrence_fridays_only},
             ),
         ):
@@ -115,10 +123,11 @@ class TestUpdateRecurringAlarm:
 
         with (
             patch(
-                "custom_components.alexa_media.sensor.dt.now", return_value=future_time
+                "custom_components.alexa_media_secure.sensor.dt.now",
+                return_value=future_time,
             ),
             patch(
-                "custom_components.alexa_media.sensor.RECURRING_PATTERN_ISO_SET",
+                "custom_components.alexa_media_secure.sensor.RECURRING_PATTERN_ISO_SET",
                 {"XXXX-WE": weekend_recurrence},
             ),
         ):
@@ -162,10 +171,11 @@ class TestUpdateRecurringAlarm:
 
         with (
             patch(
-                "custom_components.alexa_media.sensor.dt.now", return_value=past_time
+                "custom_components.alexa_media_secure.sensor.dt.now",
+                return_value=past_time,
             ),
             patch(
-                "custom_components.alexa_media.sensor.RECURRING_PATTERN_ISO_SET",
+                "custom_components.alexa_media_secure.sensor.RECURRING_PATTERN_ISO_SET",
                 {"XXXX-WXX-5": recurrence_with_friday},
             ),
         ):
@@ -195,10 +205,11 @@ class TestUpdateRecurringAlarm:
 
         with (
             patch(
-                "custom_components.alexa_media.sensor.dt.now", return_value=future_time
+                "custom_components.alexa_media_secure.sensor.dt.now",
+                return_value=future_time,
             ),
             patch(
-                "custom_components.alexa_media.sensor.RECURRING_PATTERN_ISO_SET",
+                "custom_components.alexa_media_secure.sensor.RECURRING_PATTERN_ISO_SET",
                 {"XXXX-WXX-5": {5}},
             ),
         ):
@@ -227,7 +238,8 @@ class TestUpdateRecurringAlarm:
         future_time = datetime.datetime(2024, 1, 10, 8, 0, 0)
 
         with patch(
-            "custom_components.alexa_media.sensor.dt.now", return_value=future_time
+            "custom_components.alexa_media_secure.sensor.dt.now",
+            return_value=future_time,
         ):
             result = sensor._update_recurring_alarm(value)
 
@@ -255,10 +267,11 @@ class TestUpdateRecurringAlarm:
 
         with (
             patch(
-                "custom_components.alexa_media.sensor.dt.now", return_value=future_time
+                "custom_components.alexa_media_secure.sensor.dt.now",
+                return_value=future_time,
             ),
             patch(
-                "custom_components.alexa_media.sensor.RECURRING_PATTERN_ISO_SET",
+                "custom_components.alexa_media_secure.sensor.RECURRING_PATTERN_ISO_SET",
                 {"XXXX-WXX-5": {5}},
             ),
         ):
@@ -267,3 +280,140 @@ class TestUpdateRecurringAlarm:
         result_alarm = result[1]["alarmTime"]
         # Reminders should also be advanced correctly
         assert result_alarm.isoweekday() == 5
+
+
+class TestNotificationSensorAvailability:
+    """Test that notification sensors follow the media player's availability."""
+
+    def test_available_tracks_client(self) -> None:
+        """Test availability is read live from the client, not cached at init.
+
+        Regression test: an Echo that was offline when Home Assistant started
+        left its Next Alarm/Timer/Reminder sensors unavailable until the
+        integration was reloaded, even after the device came back online.
+        """
+        client = SimpleNamespace(
+            unique_id="SERIAL123", assumed_state=False, available=False
+        )
+        sensor = AlarmSensor(client, {}, "test@example.com")
+
+        assert sensor.available is False
+
+        client.available = True
+        assert sensor.available is True
+
+        client.available = False
+        assert sensor.available is False
+
+    def test_connection_change_writes_state(self) -> None:
+        """Test a doppler connection change for this Echo writes the sensor state.
+
+        With HTTP2 push enabled the sensor is not polled, so without this the
+        new availability would not be recorded until some other event arrived.
+        """
+        client = SimpleNamespace(
+            unique_id="SERIAL123",
+            device_serial_number="SERIAL123",
+            assumed_state=False,
+            available=True,
+        )
+        sensor = AlarmSensor(client, {}, "test@example.com")
+
+        def connection_change(serial, state="ONLINE"):
+            return {
+                "player_state": {
+                    "dopplerId": {"deviceSerialNumber": serial},
+                    "dopplerConnectionState": state,
+                }
+            }
+
+        with patch.object(sensor, "schedule_update_ha_state") as mock_update:
+            sensor._handle_event(connection_change("SERIAL123"))
+            mock_update.assert_called_once_with(True)
+
+            mock_update.reset_mock()
+            # Another Echo's connection change, or a non-availability
+            # player_state event, must not trigger an update
+            sensor._handle_event(connection_change("OTHER"))
+            sensor._handle_event(
+                {
+                    "player_state": {
+                        "dopplerId": {"deviceSerialNumber": "SERIAL123"},
+                        "volumeSetting": 50,
+                    }
+                }
+            )
+            sensor._handle_event({"player_state": None})
+            mock_update.assert_not_called()
+
+
+def test_alarm_brief_lists_repeat_days() -> None:
+    """Each alarm in brief lists the days it repeats on."""
+    client = SimpleNamespace(unique_id="SERIAL123", assumed_state=False)
+    sensor = AlarmSensor(client, {}, "test@example.com")
+    sensor._all = [
+        # recurringPattern only names the first of several days.
+        (
+            "a",
+            {
+                "id": "a",
+                "recurringPattern": "XXXX-WXX-1",
+                "rRuleData": {"byWeekDays": ["MO", "WE"]},
+            },
+        ),
+        ("b", {"id": "b", "recurringPattern": "XXXX-WE"}),
+        ("c", {"id": "c", "recurringPattern": None}),
+    ]
+
+    brief = sensor.extra_state_attributes["brief"]["all"]
+
+    assert [entry["days"] for entry in brief] == [["mon", "wed"], ["sat", "sun"], []]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ({"value": 28.5, "scale": "CELSIUS"}, 28.5),
+        ({"value": 72, "scale": "FAHRENHEIT"}, 72),
+        ({"value": 300, "scale": "KELVIN"}, 300),
+        ({"value": -280, "scale": "CELSIUS"}, None),
+        ({"value": "-280", "scale": "CELSIUS"}, None),
+        ({"value": -460, "scale": "FAHRENHEIT"}, None),
+        ({"value": -1, "scale": "KELVIN"}, None),
+        ({"value": -280}, -280),
+        ({"value": -280, "scale": []}, -280),
+        ({"value": -280, "scale": {}}, -280),
+        ({"value": "n/a", "scale": "CELSIUS"}, "n/a"),
+        ({"scale": "CELSIUS"}, None),
+        (None, None),
+    ],
+)
+def test_temperature_sensor_get_value(value, expected) -> None:
+    """Readings below absolute zero are treated as no reading."""
+    sensor = object.__new__(TemperatureSensor)
+    sensor._debug = False
+    sensor._device_name = "Echo"
+    assert sensor._get_temperature_value(value) == expected
+
+
+def test_temperature_sensor_update_ignores_impossible_value() -> None:
+    """A coordinator update with a reading below absolute zero sets no value."""
+    sensor = object.__new__(TemperatureSensor)
+    sensor._debug = False
+    sensor._device_name = "Echo"
+    sensor.coordinator = object()
+    sensor.alexa_entity_id = "temperature"
+    sensor._attr_native_value = 27.6
+
+    with (
+        patch(
+            "custom_components.alexa_media_secure.sensor.parse_temperature_from_coordinator",
+            return_value={"value": -280, "scale": "CELSIUS"},
+        ),
+        patch(
+            "custom_components.alexa_media_secure.sensor.CoordinatorEntity._handle_coordinator_update"
+        ),
+    ):
+        sensor._handle_coordinator_update()
+
+    assert sensor._attr_native_value is None
