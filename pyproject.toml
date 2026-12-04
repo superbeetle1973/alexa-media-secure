@@ -8,7 +8,7 @@ authors = [
 ]
 license = "Apache-2.0"
 packages = [
-    { include = "custom_components/alexa_media" }
+    { include = "custom_components/alexa_media_secure" }
 ]
 
 [tool.poetry.dependencies]
