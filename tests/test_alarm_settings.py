@@ -5,9 +5,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from homeassistant.exceptions import HomeAssistantError
 import pytest
 
-from custom_components.alexa_media.const import DATA_ALEXAMEDIA
-from custom_components.alexa_media.select import AlexaAlarmSoundSelect
-from custom_components.alexa_media.switch import AscendingAlarmSwitch
+from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
+from custom_components.alexa_media_secure.select import AlexaAlarmSoundSelect
+from custom_components.alexa_media_secure.switch import AscendingAlarmSwitch
 
 EMAIL = "test@example.com"  # noqa: S105
 SERIAL = "G090XXXXXXXXXXXX"
@@ -99,12 +99,12 @@ async def test_setup_creates_switch_for_echo_that_supports_it(
     mock_hass, mock_client, mock_account_dict
 ):
     """An Echo that advertises ascending alarm gets the switch before a state is read."""
-    from custom_components.alexa_media.switch import async_setup_platform
+    from custom_components.alexa_media_secure.switch import async_setup_platform
 
     del mock_account_dict["devices"]["media_player"][SERIAL]["ascending_alarm"]
 
     with patch(
-        "custom_components.alexa_media.switch.add_devices",
+        "custom_components.alexa_media_secure.switch.add_devices",
         new_callable=AsyncMock,
         return_value=True,
     ) as mock_add_devices:
@@ -133,7 +133,7 @@ def test_switch_follows_the_device(switch, mock_client, mock_account_dict):
 async def test_switch_turn_off_calls_api(switch, mock_client, mock_account_dict):
     """Turning off sends the device's details and updates the state."""
     with patch(
-        "custom_components.alexa_media.switch.AlexaAPI.set_ascending_alarm",
+        "custom_components.alexa_media_secure.switch.AlexaAPI.set_ascending_alarm",
         new_callable=AsyncMock,
         return_value=True,
     ) as mock_set:
@@ -151,7 +151,7 @@ async def test_switch_failure_raises(switch):
     """A failed set raises and keeps the old state."""
     with (
         patch(
-            "custom_components.alexa_media.switch.AlexaAPI.set_ascending_alarm",
+            "custom_components.alexa_media_secure.switch.AlexaAPI.set_ascending_alarm",
             new_callable=AsyncMock,
             return_value=False,
         ),
@@ -168,15 +168,15 @@ async def test_setup_creates_select_for_echo_with_alarm_tones(
     mock_hass, mock_client, mock_account_dict
 ):
     """Only the Echo with custom alarm tones gets the select."""
-    from custom_components.alexa_media.select import async_setup_platform
+    from custom_components.alexa_media_secure.select import async_setup_platform
 
     with (
         patch(
-            "custom_components.alexa_media.select.add_devices",
+            "custom_components.alexa_media_secure.select.add_devices",
             new_callable=AsyncMock,
             return_value=True,
         ) as mock_add_devices,
-        patch("custom_components.alexa_media.select.async_get_state"),
+        patch("custom_components.alexa_media_secure.select.async_get_state"),
     ):
         assert await async_setup_platform(mock_hass, {"email": EMAIL}, MagicMock())
         # Running setup again doesn't add the select twice
@@ -193,13 +193,13 @@ async def test_select_update_reads_sounds_once(select, mock_client):
     """The sound list is read once, the default sound on every update."""
     with (
         patch(
-            "custom_components.alexa_media.select.AlexaAPI.get_notification_sounds",
+            "custom_components.alexa_media_secure.select.AlexaAPI.get_notification_sounds",
             new_callable=AsyncMock,
             # A repeated name is only offered once
             return_value=[*SOUNDS, {"id": "other", "displayName": "Simple Alarm"}],
         ) as mock_sounds,
         patch(
-            "custom_components.alexa_media.select.AlexaAPI.get_default_notification_sound",
+            "custom_components.alexa_media_secure.select.AlexaAPI.get_default_notification_sound",
             new_callable=AsyncMock,
             side_effect=[SOUNDS[0], {"id": "other", "displayName": "Simple Alarm"}],
         ) as mock_default,
@@ -225,7 +225,7 @@ async def test_select_option_calls_api(select, mock_client):
     select._sounds = {sound["id"]: sound["displayName"] for sound in SOUNDS}
     select._sound_id = SOUNDS[0]["id"]
     with patch(
-        "custom_components.alexa_media.select.AlexaAPI.set_default_notification_sound",
+        "custom_components.alexa_media_secure.select.AlexaAPI.set_default_notification_sound",
         new_callable=AsyncMock,
         return_value=True,
     ) as mock_set:
@@ -245,7 +245,7 @@ async def test_select_option_failure_raises(select):
     select._sound_id = SOUNDS[0]["id"]
     with (
         patch(
-            "custom_components.alexa_media.select.AlexaAPI.set_default_notification_sound",
+            "custom_components.alexa_media_secure.select.AlexaAPI.set_default_notification_sound",
             new_callable=AsyncMock,
             return_value=False,
         ),

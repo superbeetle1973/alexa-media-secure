@@ -1,0 +1,477 @@
+{
+  "config": {
+    "abort": {
+      "login_failed": "Alexa Media Player failed to login.",
+      "reauth_successful": "Alexa Media Player successfully reauthenticated. Please ignore the \"Aborted\" message from HA.",
+      "wrong_account": "The Amazon account you logged in with does not match this entry. Log in with the same account you originally enrolled.",
+      "already_configured": "This Amazon account is already configured."
+    },
+    "error": {
+      "invalid_domain": "Unsupported Amazon region domain. Use a domain like amazon.com, amazon.co.uk, or amazon.de.",
+      "paste_required": "Paste the full redirect URL from your browser.",
+      "paste_invalid": "That URL is not a valid Amazon maplanding redirect for this region.",
+      "register_failed": "Device registration failed (the code may have expired). Restart the login and paste the URL within ~5 minutes.",
+      "try_again": "Could not reach Amazon to verify the new login. Check your connection and try again."
+    },
+    "step": {
+      "user": {
+        "data": {
+          "debug": "Advanced debug",
+          "email": "Email Address",
+          "exclude_devices": "or Exclude these devices from all (comma separated)",
+          "extended_entity_discovery": "Include additional sensors, switches and lights",
+          "include_devices": "Only include these devices (comma separated)",
+          "queue_delay": "Delay to queue multiple commands together (seconds)",
+          "scan_interval": "Scheduled polling interval (seconds)",
+          "url": "Amazon region domain (e.g., amazon.co.uk)"
+        },
+        "data_description": {
+          "debug": "Enables very verbose, trace-level logging for advanced troubleshooting.\nNot recommended for normal operation due to increased log volume.\nEnsure logger levels are set to DEBUG for full output.",
+          "email": "Only used as a label and to confirm the region — your password is never entered here."
+        },
+        "description": "Enter your Amazon account email and region. You will log in on Amazon's own page in the next step; no password or Authenticator key is entered in Home Assistant.",
+        "title": "Alexa Media Player - Account"
+      },
+      "paste": {
+        "data": {
+          "paste_url": "Pasted redirect URL"
+        },
+        "description": "1. Open this URL in your browser and log in to Amazon:\n\n{url}\n\n2. After login you land on a blank/error page at /ap/maplanding — that is expected.\n3. Copy the FULL address-bar URL and paste it below (it expires in ~5 minutes).",
+        "title": "Alexa Media Player - Complete Login ({email})"
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "restart": {
+        "name": "Opnieuw opstarten"
+      }
+    },
+    "number": {
+      "display_brightness": {
+        "name": "Schermhelderheid"
+      },
+      "notification_volume": {
+        "name": "Alarm- en meldingsvolume"
+      }
+    },
+    "select": {
+      "alarm_sound": {
+        "name": "Alarm sound"
+      }
+    },
+    "sensor": {
+      "air_quality": {
+        "name": "Luchtkwaliteit"
+      },
+      "air_quality_carbon_monoxide": {
+        "name": "Koolmonoxide"
+      },
+      "air_quality_humidity": {
+        "name": "Vochtigheid"
+      },
+      "air_quality_indoor_air_quality": {
+        "name": "Binnenluchtkwaliteit"
+      },
+      "air_quality_particulate_matter": {
+        "name": "Fijnstof"
+      },
+      "air_quality_volatile_organic_compounds": {
+        "name": "Vluchtige organische verbindingen"
+      },
+      "battery": {
+        "name": "Battery"
+      },
+      "next_alarm": {
+        "name": "Volgende alarm"
+      },
+      "next_reminder": {
+        "name": "Volgende herinnering"
+      },
+      "next_timer": {
+        "name": "Volgende keer"
+      },
+      "temperature": {
+        "name": "Temperatuur"
+      }
+    },
+    "switch": {
+      "adaptive_brightness": {
+        "name": "Adaptieve helderheid"
+      },
+      "ascending_alarm": {
+        "name": "Ascending alarm"
+      },
+      "display_power": {
+        "name": "Weergave"
+      },
+      "do_not_disturb": {
+        "name": "Niet storen"
+      },
+      "repeat": {
+        "name": "Herhalen"
+      },
+      "shuffle": {
+        "name": "Schudden"
+      }
+    },
+    "todo": {
+      "shopping_list": {
+        "name": "Shopping list"
+      },
+      "to_do_list": {
+        "name": "To-do list"
+      }
+    }
+  },
+  "issues": {
+    "deprecated_yaml_configuration": {
+      "description": "De YAML-configuratie van Alexa Media Player is verouderd.\n\nVerwijder `alexa_media_secure` uit uw configuratie, herstart Home Assistant en gebruik in plaats daarvan de gebruikersinterface om het te configureren.\n\nInstellingen > Apparaten en services > Integraties > INTEGRATIE TOEVOEGEN",
+      "title": "YAML-configuratie is verouderd"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "debug": "Geavanceerde foutopsporing",
+          "exclude_devices": "of Sluit deze apparaten uit van alles (gescheiden door komma's)",
+          "extended_entity_discovery": "Voeg extra sensoren, schakelaars en lampen toe",
+          "include_devices": "Vermeld alleen deze apparaten (gescheiden door komma's)",
+          "otp_secret": "52-karakter Authenticator-appsleutel voor Amazon 2SV",
+          "public_url": "Openbare URL gedeeld met externe hostingdiensten",
+          "queue_delay": "Vertraging om meerdere opdrachten tegelijk in de wachtrij te plaatsen (seconden)",
+          "scan_interval": "Geplande pollingfrequentie (seconden)",
+          "should_get_network": "Ontdek het Alexa-netwerk"
+        },
+        "data_description": {
+          "debug": "Schakelt zeer gedetailleerde logboekregistratie op traceniveau in voor geavanceerde probleemoplossing. \n Niet aanbevolen voor normaal gebruik vanwege het toegenomen logvolume. \n Zorg ervoor dat de logniveaus zijn ingesteld op DEBUG voor volledige uitvoer.",
+          "otp_secret": "Voorbeeld: 35T5 LQSY I5IO 3EFQ LGAJ I6YB JWBY JJPR PYT7 XPPW IDAK SQBJ CVXA"
+        },
+        "description": "* Vereiste invoer",
+        "title": "Alexa Mediaspeler - Herconfiguratie"
+      }
+    }
+  },
+  "services": {
+    "amazon_kids_disable": {
+      "description": "Hiermee wordt Amazon Kids (kindermodus) voor een Echo uitgeschakeld door het apparaat los te koppelen van elk kinderprofiel.",
+      "fields": {
+        "entity_id": {
+          "description": "Amazon Kids uitschakelen op het Echo-apparaat",
+          "name": "Selecteer een mediaspeler:"
+        }
+      },
+      "name": "Amazon Kids uitschakelen"
+    },
+    "amazon_kids_enable": {
+      "description": "Hiermee wordt Amazon Kids (kindermodus) voor een Echo ingeschakeld door het apparaat aan een kinderprofiel toe te wijzen.",
+      "fields": {
+        "child": {
+          "description": "Kindprofiel dat moet worden toegewezen (voornaam of directedId)",
+          "name": "Kind"
+        },
+        "entity_id": {
+          "description": "Echo-apparaat om Amazon Kids in te schakelen",
+          "name": "Selecteer een mediaspeler:"
+        }
+      },
+      "name": "Amazon Kids inschakelen"
+    },
+    "create_alarm": {
+      "description": "Hiermee wordt een alarm op een Echo ingesteld.",
+      "fields": {
+        "alarm_type": {
+          "description": "Use a music selection currently present in cached Alexa alarms, matched by provider and name. IDs are not persisted.",
+          "name": "Alarm type (experimental)"
+        },
+        "days": {
+          "description": "Dagen waarop dit herhaald moet worden. Laat dit veld leeg voor een eenmalig alarm.",
+          "name": "Herhaal op"
+        },
+        "entity_id": {
+          "description": "Echo-apparaat om het alarm in te stellen",
+          "name": "Selecteer een mediaspeler:"
+        },
+        "music_entity": {
+          "name": "Music station or content (match a cached Alexa music alarm)"
+        },
+        "music_provider": {
+          "name": "Music provider (match a cached Alexa music alarm)"
+        },
+        "time": {
+          "description": "Tijdstip waarop het alarm afgaat",
+          "name": "Tijd"
+        }
+      },
+      "name": "Alarm maken"
+    },
+    "create_smart_home_group": {
+      "description": "Creates a smart-home group (room) and returns its ID.",
+      "fields": {
+        "appliance_ids": {
+          "description": "Appliance IDs of the devices to add to the group.",
+          "name": "Appliance IDs"
+        },
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        },
+        "name": {
+          "description": "Name of the new group.",
+          "name": "Naam"
+        }
+      },
+      "name": "Create smart-home group"
+    },
+    "delete_alarm": {
+      "description": "Hiermee wordt een Echo-alarm verwijderd.",
+      "fields": {
+        "alarm_id": {
+          "description": "De alarm-ID, afkomstig uit het `sorted_all` attribuut van de volgende alarmsensor van het apparaat.",
+          "name": "Alarm-ID"
+        },
+        "entity_id": {
+          "description": "Het alarm van het Echo-apparaat staat aan.",
+          "name": "Selecteer een mediaspeler:"
+        }
+      },
+      "name": "Alarm verwijderen"
+    },
+    "delete_smart_home_group": {
+      "description": "Deletes a smart-home group. Its devices stay in the account.",
+      "fields": {
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        },
+        "group_id": {
+          "description": "ID of the group, from get_smart_home_groups.",
+          "name": "Group ID"
+        }
+      },
+      "name": "Delete smart-home group"
+    },
+    "disable_alarm": {
+      "description": "Hiermee wordt een Echo-alarm uitgeschakeld zonder het te verwijderen.",
+      "fields": {
+        "alarm_id": {
+          "description": "De alarm-ID, afkomstig uit het `sorted_all` attribuut van de volgende alarmsensor van het apparaat.",
+          "name": "Alarm-ID"
+        },
+        "entity_id": {
+          "description": "Het alarm van het Echo-apparaat staat aan.",
+          "name": "Selecteer een mediaspeler:"
+        }
+      },
+      "name": "Alarm uitschakelen"
+    },
+    "discover_smart_home_devices": {
+      "description": "Starts an Alexa smart-home device search, like the device search in the Alexa app. Echo devices with a Zigbee hub search as well, so new devices can be added to the account without a group.",
+      "fields": {
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        }
+      },
+      "name": "Discover smart-home devices"
+    },
+    "enable_alarm": {
+      "description": "Schakelt een Echo-alarm in.",
+      "fields": {
+        "alarm_id": {
+          "description": "De alarm-ID, afkomstig uit het `sorted_all` attribuut van de volgende alarmsensor van het apparaat.",
+          "name": "Alarm-ID"
+        },
+        "entity_id": {
+          "description": "Het alarm van het Echo-apparaat staat aan.",
+          "name": "Selecteer een mediaspeler:"
+        }
+      },
+      "name": "Alarm inschakelen"
+    },
+    "enable_network_discovery": {
+      "description": "Hiermee wordt de Alexa-netwerkdetectie opnieuw ingeschakeld, zodat de volgende pollingcyclus Alexa-apparaten voor de geselecteerde accounts opnieuw kan detecteren.",
+      "fields": {
+        "email": {
+          "description": "Optioneel Alexa-account-e-mailadres of lijst met e-mailadressen. Indien leeg, worden alle bekende accounts vernieuwd.",
+          "name": "E-mailadres"
+        }
+      },
+      "name": "Schakel netwerkdetectie in"
+    },
+    "force_logout": {
+      "description": "Forceer account om uit te loggen. Voornamelijk gebruikt voor foutopsporing.",
+      "fields": {
+        "email": {
+          "description": "Te vereffenen accounts. Leegmaken zal alles wissen.",
+          "name": "E-mailadres"
+        }
+      },
+      "name": "Uitloggen forceren"
+    },
+    "forget_smart_home_device": {
+      "description": "Removes a smart-home device from the Alexa account. A later device search can add it again.",
+      "fields": {
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        },
+        "endpoint_id": {
+          "description": "Endpoint ID of the device, from get_smart_home_groups.",
+          "name": "Endpoint ID"
+        }
+      },
+      "name": "Forget smart-home device"
+    },
+    "get_history_records": {
+      "description": "Analyseert de geschiedenisrecords voor het opgegeven apparaat",
+      "fields": {
+        "entity_id": {
+          "description": "Entiteit om de geschiedenis op te halen",
+          "name": "Selecteer mediaspeler:"
+        },
+        "entries": {
+          "description": "Aantal inzendingen om te krijgen",
+          "name": "Aantal inzendingen"
+        }
+      },
+      "name": "Geschiedenisrecords ophalen"
+    },
+    "get_smart_home_groups": {
+      "description": "Returns the smart-home groups (rooms) of an Alexa account and its smart-home devices with their endpoint and appliance IDs.",
+      "fields": {
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        }
+      },
+      "name": "Get smart-home groups"
+    },
+    "list_alarms": {
+      "description": "Returns cached alarm metadata for one Echo, including music station/provider.",
+      "fields": {
+        "entity_id": {
+          "name": "Entity"
+        }
+      },
+      "name": "List alarms (experimental)"
+    },
+    "rename_smart_home_device": {
+      "description": "Renames a smart-home device in the Alexa account. Alexa does not accept names with an underscore.",
+      "fields": {
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        },
+        "endpoint_id": {
+          "description": "Endpoint ID of the device, from get_smart_home_groups.",
+          "name": "Endpoint ID"
+        },
+        "name": {
+          "description": "New name of the device.",
+          "name": "Naam"
+        }
+      },
+      "name": "Rename smart-home device"
+    },
+    "rename_smart_home_group": {
+      "description": "Renames a smart-home group and keeps its devices.",
+      "fields": {
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        },
+        "group_id": {
+          "description": "ID of the group, from get_smart_home_groups.",
+          "name": "Group ID"
+        },
+        "name": {
+          "description": "New name of the group.",
+          "name": "Naam"
+        }
+      },
+      "name": "Rename smart-home group"
+    },
+    "repeat_last_message": {
+      "description": "Sends the last TTS message or announcement sent to an Echo by the notify service again. Messages are kept until Home Assistant restarts or the integration reloads.",
+      "fields": {
+        "entity_id": {
+          "description": "Echo devices to repeat the last message on",
+          "name": "Select media players:"
+        }
+      },
+      "name": "Repeat Last Message"
+    },
+    "restore_volume": {
+      "description": "Herstel het vorige volumeniveau op het Alexa-mediaspelerapparaat",
+      "fields": {
+        "entity_id": {
+          "description": "Entiteit om het vorige volumeniveau te herstellen op",
+          "name": "Selecteer mediaspeler:"
+        }
+      },
+      "name": "Vorig volume herstellen"
+    },
+    "set_smart_home_device_enabled": {
+      "description": "Enables or disables a smart-home device in the Alexa account.",
+      "fields": {
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        },
+        "enabled": {
+          "description": "Whether the device is enabled.",
+          "name": "Enabled"
+        },
+        "endpoint_id": {
+          "description": "Endpoint ID of the device, from get_smart_home_groups.",
+          "name": "Endpoint ID"
+        }
+      },
+      "name": "Enable or disable smart-home device"
+    },
+    "set_smart_home_group_members": {
+      "description": "Replaces the appliance IDs of a smart-home group. Read the current appliance_ids with get_smart_home_groups and keep the ones that should stay. Echo devices assigned to the room keep their room.",
+      "fields": {
+        "appliance_ids": {
+          "description": "Appliance IDs of all devices the group should contain. Echo devices are not part of this list. An empty list removes all devices.",
+          "name": "Appliance IDs"
+        },
+        "email": {
+          "description": "Alexa account to use. Required when more than one account is set up.",
+          "name": "Account email"
+        },
+        "group_id": {
+          "description": "ID of the group, from get_smart_home_groups.",
+          "name": "Group ID"
+        }
+      },
+      "name": "Set smart-home group members"
+    },
+    "skip_next_alarm": {
+      "description": "Verzoeken om de volgende actieve, terugkerende Echo-alarmmelding over te slaan. Controleer de volgende alarmsensor nadat deze is vernieuwd voordat u opnieuw een melding geeft.",
+      "fields": {
+        "alarm_id": {
+          "description": "De alarm-ID, afkomstig uit het `sorted_all` attribuut van de volgende alarmsensor van het apparaat.",
+          "name": "Alarm-ID"
+        },
+        "entity_id": {
+          "description": "Het alarm van het Echo-apparaat staat aan.",
+          "name": "Selecteer een mediaspeler:"
+        }
+      },
+      "name": "Sla het volgende alarm over."
+    },
+    "update_last_called": {
+      "description": "Forceert update van last_called echo apparaat voor elk Alexa-account.",
+      "fields": {
+        "email": {
+          "description": "Lijst met Alexa accounts om bij te werken. Als het veld leeg is, worden alle bekende accounts bijgewerkt.",
+          "name": "E-mailadres"
+        }
+      },
+      "name": "Laatst opgeroepen sensor bijwerken"
+    }
+  }
+}

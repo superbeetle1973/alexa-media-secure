@@ -7,8 +7,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from custom_components.alexa_media.const import DATA_ALEXAMEDIA
-from custom_components.alexa_media.helpers import (
+from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
+from custom_components.alexa_media_secure.helpers import (
     _existing_serials,
     add_devices,
     is_http2_enabled,
@@ -436,7 +436,7 @@ def test_is_http2_enabled_http2_object():
 
 def test_safe_get_simple_path():
     """Test that simple path list is correctly joined with dots."""
-    with patch("custom_components.alexa_media.helpers.dictor") as mock_dictor:
+    with patch("custom_components.alexa_media_secure.helpers.dictor") as mock_dictor:
         mock_dictor.return_value = "test@example.com"
 
         result = safe_get({"config": {}}, ["config", "email"])
@@ -449,7 +449,7 @@ def test_safe_get_simple_path():
 
 def test_safe_get_escapes_dots_in_keys():
     """Test that dots in key names are properly escaped."""
-    with patch("custom_components.alexa_media.helpers.dictor") as mock_dictor:
+    with patch("custom_components.alexa_media_secure.helpers.dictor") as mock_dictor:
         mock_dictor.return_value = "test@example.com"
 
         result = safe_get({}, ["config", "user.email"])
@@ -461,7 +461,7 @@ def test_safe_get_escapes_dots_in_keys():
 
 def test_safe_get_multiple_dots_in_key():
     """Test that multiple dots in a single key are all escaped."""
-    with patch("custom_components.alexa_media.helpers.dictor") as mock_dictor:
+    with patch("custom_components.alexa_media_secure.helpers.dictor") as mock_dictor:
         safe_get({}, ["config", "user.email.primary"])
 
         args = mock_dictor.call_args[0]
@@ -470,7 +470,7 @@ def test_safe_get_multiple_dots_in_key():
 
 def test_safe_get_integer_path_segment():
     """Test that integer path segments are converted to strings."""
-    with patch("custom_components.alexa_media.helpers.dictor") as mock_dictor:
+    with patch("custom_components.alexa_media_secure.helpers.dictor") as mock_dictor:
         safe_get({}, ["items", 0, "name"])
 
         args = mock_dictor.call_args[0]
@@ -479,7 +479,7 @@ def test_safe_get_integer_path_segment():
 
 def test_safe_get_forwards_default_value():
     """Test that default value is forwarded as positional arg."""
-    with patch("custom_components.alexa_media.helpers.dictor") as mock_dictor:
+    with patch("custom_components.alexa_media_secure.helpers.dictor") as mock_dictor:
         mock_dictor.return_value = "default@example.com"
 
         safe_get({}, ["config", "email"], "default@example.com")
@@ -491,7 +491,7 @@ def test_safe_get_forwards_default_value():
 
 def test_safe_get_forwards_kwargs():
     """Test that kwargs are forwarded to dictor."""
-    with patch("custom_components.alexa_media.helpers.dictor") as mock_dictor:
+    with patch("custom_components.alexa_media_secure.helpers.dictor") as mock_dictor:
         safe_get({}, ["config", "email"], ignorecase=True, checknone=False)
 
         kwargs = mock_dictor.call_args[1]
@@ -508,7 +508,7 @@ def test_safe_get_empty_path_raises():
 
 def test_safe_get_pathsep_kwarg_removed():
     """Test that pathsep kwarg is removed before calling dictor."""
-    with patch("custom_components.alexa_media.helpers.dictor") as mock_dictor:
+    with patch("custom_components.alexa_media_secure.helpers.dictor") as mock_dictor:
         safe_get({}, ["key"], pathsep="/")
 
         kwargs = mock_dictor.call_args[1]
@@ -517,7 +517,7 @@ def test_safe_get_pathsep_kwarg_removed():
 
 def test_safe_get_type_match_returns_value():
     """Test that matching types pass through correctly."""
-    with patch("custom_components.alexa_media.helpers.dictor") as mock_dictor:
+    with patch("custom_components.alexa_media_secure.helpers.dictor") as mock_dictor:
         mock_dictor.return_value = "actual_value"
         result = safe_get({}, ["key"], "default")
         assert result == "actual_value"
@@ -537,7 +537,7 @@ def test_safe_get_type_match_returns_value():
 
 def test_safe_get_type_mismatch_returns_default():
     """Test that type mismatches return the default value."""
-    with patch("custom_components.alexa_media.helpers.dictor") as mock_dictor:
+    with patch("custom_components.alexa_media_secure.helpers.dictor") as mock_dictor:
         mock_dictor.return_value = 123
         result = safe_get({}, ["key"], "default")
         assert result == "default"
@@ -557,7 +557,7 @@ def test_safe_get_type_mismatch_returns_default():
 
 def test_safe_get_none_result_with_default():
     """Test that None results are returned as-is (no type check)."""
-    with patch("custom_components.alexa_media.helpers.dictor") as mock_dictor:
+    with patch("custom_components.alexa_media_secure.helpers.dictor") as mock_dictor:
         mock_dictor.return_value = None
 
         result = safe_get({}, ["key"], "default")
@@ -572,7 +572,7 @@ def test_safe_get_none_result_with_default():
 
 def test_safe_get_no_default_no_type_check():
     """Test that without a default, no type checking occurs."""
-    with patch("custom_components.alexa_media.helpers.dictor") as mock_dictor:
+    with patch("custom_components.alexa_media_secure.helpers.dictor") as mock_dictor:
         mock_dictor.return_value = "string"
         result = safe_get({}, ["key"])
         assert result == "string"
@@ -588,7 +588,7 @@ def test_safe_get_no_default_no_type_check():
 
 def test_safe_get_none_default_no_type_check():
     """Test that None as default doesn't trigger type checking."""
-    with patch("custom_components.alexa_media.helpers.dictor") as mock_dictor:
+    with patch("custom_components.alexa_media_secure.helpers.dictor") as mock_dictor:
         mock_dictor.return_value = "string"
         result = safe_get({}, ["key"], None)
         assert result == "string"
@@ -611,7 +611,7 @@ def test_report_relogin_required_fires_without_status_snapshot():
 
     hass.bus.async_fire.assert_called_once()
     event = hass.bus.async_fire.call_args
-    assert event.args[0] == "alexa_media_relogin_required"
+    assert event.args[0] == "alexa_media_secure_relogin_required"
     assert event.kwargs["event_data"]["url"] == "amazon.com"
     assert event.kwargs["event_data"]["stats"] == {"api_calls": 0}
 

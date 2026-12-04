@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from alexapy import AlexapyLoginError
 import pytest
 
-from custom_components.alexa_media.helpers import async_restart_device
+from custom_components.alexa_media_secure.helpers import async_restart_device
 
 EMAIL = "test@example.com"  # noqa: S105
 SERIAL = "G090XXXXXXXXXXXX"
@@ -46,7 +46,7 @@ async def test_restart_refreshes_token_then_sends_bearer_request():
     )
 
     with patch(
-        "custom_components.alexa_media.helpers.AlexaAPI.get_authentication",
+        "custom_components.alexa_media_secure.helpers.AlexaAPI.get_authentication",
         side_effect=_auth,
     ):
         assert await async_restart_device(login, DEVICE_TYPE, SERIAL)
@@ -77,7 +77,7 @@ async def test_restart_returns_false_for_non_2xx(status):
     login.session.post.return_value = FakeResponse(status)
 
     with patch(
-        "custom_components.alexa_media.helpers.AlexaAPI.get_authentication",
+        "custom_components.alexa_media_secure.helpers.AlexaAPI.get_authentication",
         new_callable=AsyncMock,
     ):
         assert not await async_restart_device(login, DEVICE_TYPE, SERIAL)
@@ -93,7 +93,7 @@ async def test_restart_raises_for_authentication_failure(status):
     login.session.post.return_value = FakeResponse(status)
 
     with patch(
-        "custom_components.alexa_media.helpers.AlexaAPI.get_authentication",
+        "custom_components.alexa_media_secure.helpers.AlexaAPI.get_authentication",
         new_callable=AsyncMock,
     ):
         with pytest.raises(AlexapyLoginError, match=f"HTTP {status}"):

@@ -10,8 +10,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from homeassistant.const import CONF_EMAIL
 import pytest
 
-import custom_components.alexa_media as alexa_media
-from custom_components.alexa_media.const import DATA_ALEXAMEDIA
+import custom_components.alexa_media_secure as alexa_media_secure
+from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
 
 EMAIL = "user@example.com"
 ECHO = "ECHO_A"
@@ -74,22 +74,28 @@ async def probe(hass):
     stored = MagicMock()
 
     with (
-        patch.object(alexa_media, "_register_account_device"),
-        patch.object(alexa_media, "get_metrics", return_value=None),
-        patch.object(alexa_media, "publish_authentication"),
+        patch.object(alexa_media_secure, "_register_account_device"),
+        patch.object(alexa_media_secure, "get_metrics", return_value=None),
+        patch.object(alexa_media_secure, "publish_authentication"),
         # No push connection is opened, and setup stops at the first step after
         # the worker exists: building the coordinator.
-        patch.object(alexa_media, "HTTP2EchoClient", side_effect=RuntimeError),
-        patch.object(alexa_media, "AlexaMediaCoordinator", side_effect=_StopSetup),
-        patch.object(alexa_media, "LAST_CALLED_DEBOUNCE_S", 0.0),
-        patch.object(alexa_media, "LAST_CALLED_RETRY_DELAY_S", 0.0),
-        patch.object(alexa_media, "LAST_CALLED_SUCCESS_PACE_S", 0.0),
-        patch.object(alexa_media.AlexaAPI, "get_customer_history_records", history),
-        patch.object(alexa_media.AlexaAPI, "get_last_device_serial", last_device),
-        patch.object(alexa_media, "_store_and_dispatch_last_called", stored),
+        patch.object(alexa_media_secure, "HTTP2EchoClient", side_effect=RuntimeError),
+        patch.object(
+            alexa_media_secure, "AlexaMediaCoordinator", side_effect=_StopSetup
+        ),
+        patch.object(alexa_media_secure, "LAST_CALLED_DEBOUNCE_S", 0.0),
+        patch.object(alexa_media_secure, "LAST_CALLED_RETRY_DELAY_S", 0.0),
+        patch.object(alexa_media_secure, "LAST_CALLED_SUCCESS_PACE_S", 0.0),
+        patch.object(
+            alexa_media_secure.AlexaAPI, "get_customer_history_records", history
+        ),
+        patch.object(
+            alexa_media_secure.AlexaAPI, "get_last_device_serial", last_device
+        ),
+        patch.object(alexa_media_secure, "_store_and_dispatch_last_called", stored),
     ):
         with pytest.raises(_StopSetup):
-            await alexa_media.setup_alexa(hass, entry, login)
+            await alexa_media_secure.setup_alexa(hass, entry, login)
         assert callable(account["last_called_probe_trigger"])
         try:
             yield account, history, last_device, stored
@@ -103,7 +109,7 @@ async def probe(hass):
 
 def _push(account, serial, ts):
     """Queue a push hint and wake the worker, as the http2 handler does."""
-    alexa_media._queue_last_called_activity(
+    alexa_media_secure._queue_last_called_activity(
         account,
         device_serial=serial,
         customer_id=CUSTOMER,
@@ -188,7 +194,7 @@ async def test_manual_refresh_skips_retries_for_a_superseded_hint(probe):
     }
     history.return_value = [_record(SONOS, 1_060_000, "alexa check the washing")]
     last_device.return_value = newest
-    alexa_media._queue_last_called_activity(
+    alexa_media_secure._queue_last_called_activity(
         account,
         device_serial=ECHO,
         customer_id=CUSTOMER,

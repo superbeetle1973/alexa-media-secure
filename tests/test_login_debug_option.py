@@ -9,7 +9,11 @@ from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, CONF_URL
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.alexa_media.const import CONF_DEBUG, DATA_ALEXAMEDIA, DOMAIN
+from custom_components.alexa_media_secure.const import (
+    CONF_DEBUG,
+    DATA_ALEXAMEDIA,
+    DOMAIN,
+)
 
 EMAIL = "test@example.com"
 PASSWORD = "password"  # nosec B105  # noqa: S105
@@ -43,17 +47,17 @@ def login_factory():
     """Patch the login and the network work that follows it."""
     factory = MagicMock(side_effect=FakeAlexaLogin)
     with (
-        patch("custom_components.alexa_media.AlexaLogin", factory),
+        patch("custom_components.alexa_media_secure.AlexaLogin", factory),
         patch(
-            "custom_components.alexa_media.calculate_uuid",
+            "custom_components.alexa_media_secure.calculate_uuid",
             AsyncMock(return_value={"uuid": "test-uuid", "index": 0}),
         ),
         patch(
-            "custom_components.alexa_media.test_login_status",
+            "custom_components.alexa_media_secure.test_login_status",
             AsyncMock(return_value=True),
         ),
         patch(
-            "custom_components.alexa_media.setup_alexa",
+            "custom_components.alexa_media_secure.setup_alexa",
             AsyncMock(return_value=True),
         ),
     ):
@@ -72,7 +76,7 @@ def _entry(*, data_debug=None, options_debug=None):
     options = {}
     if options_debug is not None:
         options[CONF_DEBUG] = options_debug
-    return MockConfigEntry(domain=DOMAIN, data=data, options=options)
+    return MockConfigEntry(version=2, domain=DOMAIN, data=data, options=options)
 
 
 @pytest.mark.asyncio
@@ -123,7 +127,9 @@ async def test_replacement_login_uses_effective_debug_option(
     assert login_factory.call_args.kwargs["debug"] is expected
 
     account["login_obj"] = None
-    hass.bus.async_fire("alexa_media_relogin_required", {"email": hide_email(EMAIL)})
+    hass.bus.async_fire(
+        "alexa_media_secure_relogin_required", {"email": hide_email(EMAIL)}
+    )
     await hass.async_block_till_done()
 
     assert login_factory.call_count == 2

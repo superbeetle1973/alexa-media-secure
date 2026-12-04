@@ -1,3 +1,5 @@
+This secure fork incorporates Alexa Media Player 5.24.0 and uses official AlexaPy 1.40.0, which includes the upstreamed enrollment primitives. The integration domain remains `alexa_media_secure`, preserving the existing secure fork's entities and automations.
+
 [![Validate](https://github.com/alandtse/alexa_media_player/actions/workflows/validate.yaml/badge.svg)](https://github.com/alandtse/alexa_media_player/actions/workflows/validate.yaml)
 ![semantic_release](https://github.com/alandtse/alexa_media_player/workflows/semantic_release/badge.svg)
 [![hacs_badge](https://img.shields.io/badge/HACS-Default-orange.svg)](https://github.com/hacs/integration)
@@ -30,7 +32,7 @@ Allows for control of Amazon Echo products as home assistant media devices with 
 - Media player controls: play, pause, stop, next/previous, volume, mute,
   shuffle, repeat, Bluetooth source selection and media metadata.
 - Send speech, announcements, mobile push notifications and drop-in
-  notifications through `notify.alexa_media`.
+  notifications through `notify.alexa_media_secure`.
 - Run Alexa routines, skills, sounds and text commands from `play_media`.
 - Next alarm, timer and reminder sensors with dismissal events.
 - A switch for each repeating alarm.
@@ -53,31 +55,31 @@ Allows for control of Amazon Echo products as home assistant media devices with 
 
 # Services
 
-| Service                                     | Description                                             |
-| ------------------------------------------- | ------------------------------------------------------- |
-| `alexa_media.force_logout`                  | Mark one or all accounts for reauthentication.          |
-| `alexa_media.restore_volume`                | Restore the previous volume of a media player.          |
-| `alexa_media.get_history_records`           | Store recent voice-history records on a media player.   |
-| `alexa_media.update_last_called`            | Refresh which Echo received the last voice command.     |
-| `alexa_media.enable_network_discovery`      | Re-run Alexa network discovery.                         |
-| `alexa_media.amazon_kids_enable`            | Assign an Echo to an Amazon Kids child profile.         |
-| `alexa_media.amazon_kids_disable`           | Release an Echo from Amazon Kids.                       |
-| `alexa_media.repeat_last_message`           | Repeat the last message sent to a media player.         |
-| `alexa_media.create_alarm`                  | Create an alarm on an Echo.                             |
-| `alexa_media.list_alarms`                   | Return cached alarm metadata for one Echo.              |
-| `alexa_media.enable_alarm`                  | Turn on an Echo alarm.                                  |
-| `alexa_media.disable_alarm`                 | Turn off an Echo alarm without deleting it.             |
-| `alexa_media.delete_alarm`                  | Delete an Echo alarm.                                   |
-| `alexa_media.skip_next_alarm`               | Skip the next scheduled alarm.                          |
-| `alexa_media.get_smart_home_groups`         | Return the smart-home groups and devices of an account. |
-| `alexa_media.create_smart_home_group`       | Create a smart-home group (room).                       |
-| `alexa_media.rename_smart_home_group`       | Rename a smart-home group.                              |
-| `alexa_media.set_smart_home_group_members`  | Replace the devices of a smart-home group.              |
-| `alexa_media.delete_smart_home_group`       | Delete a smart-home group.                              |
-| `alexa_media.rename_smart_home_device`      | Rename a smart-home device in the Alexa account.        |
-| `alexa_media.set_smart_home_device_enabled` | Enable or disable a smart-home device.                  |
-| `alexa_media.forget_smart_home_device`      | Remove a smart-home device from the Alexa account.      |
-| `alexa_media.discover_smart_home_devices`   | Start an Alexa smart-home device search.                |
+| Service                                            | Description                                             |
+| -------------------------------------------------- | ------------------------------------------------------- |
+| `alexa_media_secure.force_logout`                  | Mark one or all accounts for reauthentication.          |
+| `alexa_media_secure.restore_volume`                | Restore the previous volume of a media player.          |
+| `alexa_media_secure.get_history_records`           | Store recent voice-history records on a media player.   |
+| `alexa_media_secure.update_last_called`            | Refresh which Echo received the last voice command.     |
+| `alexa_media_secure.enable_network_discovery`      | Re-run Alexa network discovery.                         |
+| `alexa_media_secure.amazon_kids_enable`            | Assign an Echo to an Amazon Kids child profile.         |
+| `alexa_media_secure.amazon_kids_disable`           | Release an Echo from Amazon Kids.                       |
+| `alexa_media_secure.repeat_last_message`           | Repeat the last message sent to a media player.         |
+| `alexa_media_secure.create_alarm`                  | Create an alarm on an Echo.                             |
+| `alexa_media_secure.list_alarms`                   | Return cached alarm metadata for one Echo.              |
+| `alexa_media_secure.enable_alarm`                  | Turn on an Echo alarm.                                  |
+| `alexa_media_secure.disable_alarm`                 | Turn off an Echo alarm without deleting it.             |
+| `alexa_media_secure.delete_alarm`                  | Delete an Echo alarm.                                   |
+| `alexa_media_secure.skip_next_alarm`               | Skip the next scheduled alarm.                          |
+| `alexa_media_secure.get_smart_home_groups`         | Return the smart-home groups and devices of an account. |
+| `alexa_media_secure.create_smart_home_group`       | Create a smart-home group (room).                       |
+| `alexa_media_secure.rename_smart_home_group`       | Rename a smart-home group.                              |
+| `alexa_media_secure.set_smart_home_group_members`  | Replace the devices of a smart-home group.              |
+| `alexa_media_secure.delete_smart_home_group`       | Delete a smart-home group.                              |
+| `alexa_media_secure.rename_smart_home_device`      | Rename a smart-home device in the Alexa account.        |
+| `alexa_media_secure.set_smart_home_device_enabled` | Enable or disable a smart-home device.                  |
+| `alexa_media_secure.forget_smart_home_device`      | Remove a smart-home device from the Alexa account.      |
+| `alexa_media_secure.discover_smart_home_devices`   | Start an Alexa smart-home device search.                |
 
 ## Smart-home groups and devices
 
@@ -86,7 +88,7 @@ user needs a Home Assistant administrator. Calls without a user, such as from
 automations and scripts, are allowed too. Each call uses one account: set
 `email` when more than one account is set up.
 
-`alexa_media.get_smart_home_groups` returns the groups (rooms) with their `id`,
+`alexa_media_secure.get_smart_home_groups` returns the groups (rooms) with their `id`,
 `name`, `appliance_ids` and `echo_devices`, and the devices with their `endpoint_id`,
 `appliance_id` and `name`. Groups list their devices by `appliance_id`, so use
 these IDs for `create_smart_home_group` and `set_smart_home_group_members`. The
@@ -128,10 +130,10 @@ There are no integration-specific conditions.
 
 # Installation and Configuration
 
-Install through HACS or copy the `custom_components/alexa_media` directory to
-`<config>/custom_components/alexa_media`, restart Home Assistant, then add the
+Install through HACS or copy the `custom_components/alexa_media_secure` directory to
+`<config>/custom_components/alexa_media_secure`, restart Home Assistant, then add the
 integration from **Settings > Devices & services**. You need an Amazon account
-with access to the Alexa devices. Two-step verification must be enabled with an
+with access to the Alexa devices. Sign in through Amazon's own browser page, complete any MFA there, then paste the final `/ap/maplanding` address into the integration's enrollment form. Passwords and authenticator seeds are never entered into Home Assistant. Only derived device credentials are kept in a private atomic store; session cookies stay in memory. Normal refresh is automatic. If Amazon revokes the registration, Home Assistant starts the same browser enrollment flow again.
 authenticator app, and you need the authenticator app key (the setup secret),
 not a one-time password.
 

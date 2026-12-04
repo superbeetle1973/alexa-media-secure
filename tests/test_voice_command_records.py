@@ -1,10 +1,12 @@
-"""Tests for the alexa_media_voice_command record helpers."""
+"""Tests for the alexa_media_secure_voice_command record helpers."""
 
-from custom_components.alexa_media import (
+from custom_components.alexa_media_secure import (
     _collect_new_voice_records,
     _take_new_voice_records,
 )
-from custom_components.alexa_media.const import LAST_CALLED_STALE_FUDGE_MS as FUDGE
+from custom_components.alexa_media_secure.const import (
+    LAST_CALLED_STALE_FUDGE_MS as FUDGE,
+)
 
 SERIALS = {"ECHO_A", "ECHO_B"}
 

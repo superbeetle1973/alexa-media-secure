@@ -5,26 +5,27 @@ from datetime import datetime
 from importlib import import_module
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from alexapy import DeviceCredentials, EnrollmentError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import ServiceValidationError
 import pytest
 
-from custom_components.alexa_media import test_login_status as check_login_status
-from custom_components.alexa_media.config_flow import (
+from custom_components.alexa_media_secure import test_login_status as check_login_status
+from custom_components.alexa_media_secure.config_flow import (
     AlexaMediaFlowHandler,
     OptionsFlowHandler,
 )
-from custom_components.alexa_media.const import (
+from custom_components.alexa_media_secure.const import (
     CONF_OTPSECRET,
     CONFIG_ENTRY_OPTION_KEYS,
     DATA_ALEXAMEDIA,
     DOMAIN,
 )
-from custom_components.alexa_media.helpers import (
+from custom_components.alexa_media_secure.helpers import (
     config_entry_config,
     config_entry_option,
 )
-from custom_components.alexa_media.services import AlexaMediaServices
+from custom_components.alexa_media_secure.services import AlexaMediaServices
 
 EMAIL = "test@example.com"
 OTHER_EMAIL = "other@example.com"
@@ -84,7 +85,7 @@ async def test_registered_force_logout_allows_recovery(state, targeted):
     call = MagicMock(data=registration.kwargs["schema"](data))
 
     with patch(
-        "custom_components.alexa_media.services.report_relogin_required"
+        "custom_components.alexa_media_secure.services.report_relogin_required"
     ) as report:
         assert await handler(call) is True
 
@@ -136,7 +137,7 @@ async def test_force_logout_validates_all_targets_before_reporting():
     )
     services = AlexaMediaServices(hass)
     with patch(
-        "custom_components.alexa_media.services.report_relogin_required"
+        "custom_components.alexa_media_secure.services.report_relogin_required"
     ) as report:
         with pytest.raises(ServiceValidationError):
             await services.force_logout(MagicMock(data={"email": [EMAIL, OTHER_EMAIL]}))
@@ -170,7 +171,7 @@ def _reauth_flow(data, options):
     entry = MagicMock(
         entry_id="entry-id",
         unique_id=f"{EMAIL} - amazon.com",
-        data=data,
+        data={"url": "amazon.com", **data},
         options=options,
     )
     flow = AlexaMediaFlowHandler()
@@ -179,7 +180,10 @@ def _reauth_flow(data, options):
     flow.hass.config_entries.async_get_entry.return_value = entry
     flow.hass.config_entries.async_entries.return_value = [entry]
     flow.hass.config_entries.async_reload = AsyncMock()
-    flow.context = {"entry_id": entry.entry_id}
+    flow.context = {"entry_id": entry.entry_id, "source": "reauth"}
+    flow._reauth_entry = MagicMock(return_value=entry)
+    flow.async_set_unique_id = AsyncMock()
+    flow._abort_if_unique_id_mismatch = MagicMock()
     flow.login = MagicMock(email=EMAIL, url="amazon.com")
     flow.login.status = {"login_successful": True}
     flow.login.close = AsyncMock()
@@ -187,6 +191,17 @@ def _reauth_flow(data, options):
     flow.async_show_form = MagicMock(side_effect=lambda **kw: {"type": "form", **kw})
     flow.async_abort = MagicMock(side_effect=lambda **kw: {"type": "abort", **kw})
     return flow, entry
+
+
+async def _finish_secure(flow):
+    creds = DeviceCredentials(
+        refresh_token="dummy", customer_id="amzn1.account.TEST"
+    )  # nosec B106: dummy test credentials
+    with patch(
+        "custom_components.alexa_media_secure.config_flow.SecureCredentialStore",
+        return_value=AsyncMock(),
+    ):
+        return await flow._finish_secure_enrollment(creds)
 
 
 @pytest.mark.asyncio
@@ -199,28 +214,20 @@ async def test_reauth_shows_effective_options_and_saves_edits(options):
 
     result = await flow.async_step_reauth(dict(data))
     assert result["type"] == "form"
-    form_defaults = result["data_schema"](
-        {
-            "password": "example",
-            "hass_url": "http://ha.example",
-        }  # nosec B105: dummy form input
-    )
+    form_defaults = result["data_schema"]({})
     for key in CONFIG_ENTRY_OPTION_KEYS:
         assert form_defaults[key] == options.get(key, legacy[key])
 
     # Include empty/False/zero values: they are deliberate edits, not missing keys.
     flow._save_user_input_to_config(dict(SETTINGS))
-    with patch(
-        "custom_components.alexa_media.config_flow.async_dismiss_persistent_notification"
-    ):
-        result = await flow._test_login()
+    result = await _finish_secure(flow)
 
     assert result == {"type": "abort", "reason": "reauth_successful"}
     updated = flow.hass.config_entries.async_update_entry.call_args.kwargs
     assert updated["options"] == {**options, **SETTINGS}
     assert updated["data"]["retained"] == 42
     assert updated["data"]["email"] == EMAIL
-    assert "oauth" in updated["data"]
+    assert "oauth" not in updated["data"]
     assert not set(CONFIG_ENTRY_OPTION_KEYS).intersection(updated["data"])
     flow.hass.config_entries.async_reload.assert_awaited_once_with(entry.entry_id)
     entry.data, entry.options = updated["data"], updated["options"]
@@ -236,10 +243,7 @@ async def test_credentials_only_reauth_migrates_legacy_without_overwriting_optio
     )
     flow.reauth_entry = entry
     flow.config = {"email": EMAIL}
-    with patch(
-        "custom_components.alexa_media.config_flow.async_dismiss_persistent_notification"
-    ):
-        await flow._test_login()
+    await _finish_secure(flow)
 
     updated = flow.hass.config_entries.async_update_entry.call_args.kwargs
     assert updated["options"] == {**SETTINGS, "future": 7}
@@ -258,17 +262,11 @@ async def test_reauth_otp_secret_removal_is_respected(cleared):
     flow.config = {"email": EMAIL, CONF_OTPSECRET: "OLD-SECRET"}
     if cleared:
         flow._save_user_input_to_config({CONF_OTPSECRET: "   "})
-    with patch(
-        "custom_components.alexa_media.config_flow.async_dismiss_persistent_notification"
-    ):
-        await flow._test_login()
+    await _finish_secure(flow)
 
     updated = flow.hass.config_entries.async_update_entry.call_args.kwargs
-    if cleared:
-        assert CONF_OTPSECRET not in updated["data"]
-        assert CONF_OTPSECRET not in updated["options"]
-    else:
-        assert updated["data"][CONF_OTPSECRET] == "OLD-SECRET"
+    assert CONF_OTPSECRET not in updated["data"]
+    assert CONF_OTPSECRET not in updated["options"]
 
 
 @pytest.mark.asyncio
@@ -294,7 +292,9 @@ async def test_reauth_payload_uses_effective_settings():
     )
     entry.async_get_active_flows.return_value = iter([MagicMock()])
 
-    with patch("custom_components.alexa_media.async_create_persistent_notification"):
+    with patch(
+        "custom_components.alexa_media_secure.async_create_persistent_notification"
+    ):
         assert await check_login_status(hass, entry, login) is False
 
     payload = entry.async_start_reauth.call_args.kwargs["data"]
@@ -311,8 +311,9 @@ async def test_failed_reauth_does_not_write_data_or_options():
     flow, entry = _reauth_flow({"email": EMAIL, "debug": True}, {"debug": False})
     flow.reauth_entry = entry
     flow.config = {"email": EMAIL, "debug": True}
-    flow.login.status = {"login_failed": True}
-    await flow._test_login()
+    flow._enrollment = MagicMock()
+    flow._enrollment.async_register = AsyncMock(side_effect=EnrollmentError("rejected"))
+    await flow.async_step_paste({"paste_url": "ignored"})
     flow.hass.config_entries.async_update_entry.assert_not_called()
     flow.hass.config_entries.async_reload.assert_not_awaited()
 
@@ -379,7 +380,7 @@ async def test_platform_setup_receives_effective_settings(platform):
     entry = MagicMock(data=data, options=options)
     hass = MagicMock(data={DATA_ALEXAMEDIA: {"accounts": {EMAIL: {"entities": {}}}}})
     add_entities = MagicMock()
-    module = import_module(f"custom_components.alexa_media.{platform}")
+    module = import_module(f"custom_components.alexa_media_secure.{platform}")
     context = (
         patch.object(module, "DEPENDENT_ALEXA_COMPONENTS", [])
         if platform == "media_player"
@@ -429,7 +430,7 @@ async def test_force_logout_does_not_report_success_without_an_event():
     )
     services = AlexaMediaServices(hass)
     with patch(
-        "custom_components.alexa_media.services.report_relogin_required",
+        "custom_components.alexa_media_secure.services.report_relogin_required",
         return_value=False,
     ):
         assert await services.force_logout(MagicMock(data={})) is False

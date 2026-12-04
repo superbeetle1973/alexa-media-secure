@@ -11,8 +11,8 @@ from unittest.mock import MagicMock, patch
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 import pytest
 
-from custom_components.alexa_media.const import DOMAIN, TO_REDACT
-from custom_components.alexa_media.diagnostics import (
+from custom_components.alexa_media_secure.const import DOMAIN, TO_REDACT
+from custom_components.alexa_media_secure.diagnostics import (
     _find_coordinators,
     _maybe_keys,
     _obfuscate_identifier,
@@ -95,12 +95,14 @@ def test_maybe_keys_sanitizes_email_keys_and_limits(monkeypatch):
     assert all("daniel@example.com" not in k for k in keys)
 
 
-def test_find_coordinators_finds_nested_coordinator(mock_hass):
+@pytest.mark.asyncio
+async def test_find_coordinators_finds_nested_coordinator(hass):
     coordinator = DataUpdateCoordinator(
-        mock_hass,
+        hass,
         logger=logging.getLogger(__name__),
         name="test",
         update_interval=timedelta(seconds=30),
+        config_entry=None,
     )
 
     tree = {"a": [{"b": coordinator}], "c": {"d": "nope"}}
@@ -110,16 +112,18 @@ def test_find_coordinators_finds_nested_coordinator(mock_hass):
     assert len(found) == 1
 
 
-def test_summarize_coordinator_error_handling(mock_hass):
+@pytest.mark.asyncio
+async def test_summarize_coordinator_error_handling(hass):
     coordinator = DataUpdateCoordinator(
-        mock_hass,
+        hass,
         logger=logging.getLogger(__name__),
         name="test",
         update_interval=timedelta(seconds=30),
+        config_entry=None,
     )
 
     with patch(
-        "custom_components.alexa_media.diagnostics._summarize_coordinator_data",
+        "custom_components.alexa_media_secure.diagnostics._summarize_coordinator_data",
         side_effect=RuntimeError("boom"),
     ):
         summary = _summarize_coordinator(coordinator)
@@ -130,7 +134,7 @@ def test_summarize_coordinator_error_handling(mock_hass):
 
 def test_summarize_amp_entry_runtime_mapping(monkeypatch):
     monkeypatch.setattr(
-        "custom_components.alexa_media.diagnostics._maybe_keys",
+        "custom_components.alexa_media_secure.diagnostics._maybe_keys",
         lambda _v, _limit=50: ["aa...zz"],
     )
 
@@ -161,7 +165,7 @@ async def test_async_get_config_entry_diagnostics_redacts_sensitive_fields(
 
     mock_hass.data.setdefault(DOMAIN, {})
     monkeypatch.setattr(
-        "custom_components.alexa_media.diagnostics._get_safe_config_entry_title",
+        "custom_components.alexa_media_secure.diagnostics._get_safe_config_entry_title",
         lambda _entry: "Alexa Media Player (h***@example.com)",
     )
 
@@ -201,7 +205,7 @@ async def test_async_get_device_diagnostics_obfuscates_ids_and_serial(
         model="Echo",
         sw_version="1.0",
         serial_number="G090X01234567890",
-        identifiers={("alexa_media", "identifier_ABCDEFGH")},
+        identifiers={("alexa_media_secure", "identifier_ABCDEFGH")},
         via_device_id="via_id_ABCDEFGH",
     )
 
@@ -217,11 +221,11 @@ async def test_async_get_config_entry_diagnostics_domain_data_not_mapping_is_rob
     mock_hass, monkeypatch
 ):
     monkeypatch.setattr(
-        "custom_components.alexa_media.diagnostics._summarize_amp_entry_runtime",
+        "custom_components.alexa_media_secure.diagnostics._summarize_amp_entry_runtime",
         lambda v: {"present": v is not None},
     )
     monkeypatch.setattr(
-        "custom_components.alexa_media.diagnostics._summarize_amp_domain",
+        "custom_components.alexa_media_secure.diagnostics._summarize_amp_domain",
         lambda domain_data, entry: {"present": domain_data is not None},
     )
 

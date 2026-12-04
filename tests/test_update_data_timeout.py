@@ -12,7 +12,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.alexa_media.const import (
+from custom_components.alexa_media_secure.const import (
     CONF_EXCLUDE_DEVICES,
     CONF_INCLUDE_DEVICES,
     CONF_SCAN_INTERVAL,
@@ -59,9 +59,9 @@ class FakeAlexaLogin:
 def amazon_api():
     """Patch the Amazon login layer and every Alexa API call the first refresh makes."""
     with (
-        patch("custom_components.alexa_media.AlexaLogin", FakeAlexaLogin),
+        patch("custom_components.alexa_media_secure.AlexaLogin", FakeAlexaLogin),
         patch(
-            "custom_components.alexa_media.HTTP2EchoClient",
+            "custom_components.alexa_media_secure.HTTP2EchoClient",
             MagicMock(return_value=MagicMock(async_run=AsyncMock())),
         ),
         patch.object(AlexaAPI, "get_devices", AsyncMock(return_value=[])) as devices,
@@ -98,6 +98,7 @@ def _sample_echo_device():
 def _entry_with_registered_device(hass):
     """Add a config entry that already owns a device, as after a restart."""
     entry = MockConfigEntry(
+        version=2,
         domain=DOMAIN,
         data={
             CONF_EMAIL: EMAIL,
@@ -196,7 +197,7 @@ async def test_network_discovery_failure_preserves_existing_entities(hass, amazo
             AsyncMock(return_value=None),
         ),
         patch(
-            "custom_components.alexa_media.get_entity_data",
+            "custom_components.alexa_media_secure.get_entity_data",
             AsyncMock(side_effect=[first_entity_state, retry_entity_state]),
         ) as mock_entity_data,
     ):
@@ -676,7 +677,7 @@ async def test_failed_notifications_fetch_keeps_snapshot(hass, amazon_api):
             "get_notifications",
             AsyncMock(side_effect=[[alarm], None, [{**alarm, "status": "OFF"}]]),
         ) as notifications,
-        patch("custom_components.alexa_media.asyncio.sleep", AsyncMock()),
+        patch("custom_components.alexa_media_secure.asyncio.sleep", AsyncMock()),
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -767,7 +768,7 @@ async def test_alarm_settings_follow_the_echo(hass, amazon_api):
         patch.object(AlexaAPI, "get_authentication", AsyncMock(return_value=auth)),
         # The media player's own API client isn't needed here
         patch(
-            "custom_components.alexa_media.entity.AlexaAPI",
+            "custom_components.alexa_media_secure.entity.AlexaAPI",
             MagicMock(return_value=AsyncMock()),
         ),
     ):

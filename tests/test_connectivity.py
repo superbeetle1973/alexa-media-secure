@@ -6,18 +6,18 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from homeassistant.const import EntityCategory
 import pytest
 
-from custom_components.alexa_media.binary_sensor import (
+from custom_components.alexa_media_secure.binary_sensor import (
     EchoConnectivitySensor,
     _is_echo,
     async_setup_platform,
     async_unload_entry,
 )
-from custom_components.alexa_media.connectivity import (
+from custom_components.alexa_media_secure.connectivity import (
     EchoConnectivityState,
     connectivity_state,
 )
-from custom_components.alexa_media.const import DOMAIN
-from custom_components.alexa_media.coordinator import AlexaMediaCoordinator
+from custom_components.alexa_media_secure.const import DOMAIN
+from custom_components.alexa_media_secure.coordinator import AlexaMediaCoordinator
 
 
 def account():
@@ -143,9 +143,11 @@ async def test_discovery_disabled_player_cleanup_zero_requests(family):
     data["devices"]["media_player"]["A"]["deviceFamily"] = family
     added = MagicMock()
     with (
-        patch("custom_components.alexa_media.binary_sensor.async_get_state") as kids,
         patch(
-            "custom_components.alexa_media.binary_sensor.add_devices",
+            "custom_components.alexa_media_secure.binary_sensor.async_get_state"
+        ) as kids,
+        patch(
+            "custom_components.alexa_media_secure.binary_sensor.add_devices",
             AsyncMock(return_value=True),
         ),
         patch("alexapy.AlexaAPI.get_devices", AsyncMock()) as request,
@@ -157,7 +159,7 @@ async def test_discovery_disabled_player_cleanup_zero_requests(family):
         assert sensor.device_info["name"] == "Kitchen Echo"
         state = connectivity_state(data)
         with patch(
-            "custom_components.alexa_media.binary_sensor.EchoConnectivitySensor",
+            "custom_components.alexa_media_secure.binary_sensor.EchoConnectivitySensor",
             wraps=EchoConnectivitySensor,
         ) as construct:
             state.notify()
@@ -255,7 +257,9 @@ def test_alexapy_no_data_fallback_is_not_fresh():
 @pytest.mark.parametrize("registered", [False, True])
 async def test_account_unload_removes_discovery_before_platform_reset(registered):
     """Forwarded platform unload cannot leave account discovery subscribed."""
-    from custom_components.alexa_media import async_unload_entry as unload_account
+    from custom_components.alexa_media_secure import (
+        async_unload_entry as unload_account,
+    )
 
     data = account()
     state = connectivity_state(data)
@@ -277,8 +281,11 @@ async def test_account_unload_removes_discovery_before_platform_reset(registered
         side_effect=unload_platform
     )
     with (
-        patch("custom_components.alexa_media.close_connections", AsyncMock()),
-        patch("custom_components.alexa_media.notify_async_unload_entry", AsyncMock()),
+        patch("custom_components.alexa_media_secure.close_connections", AsyncMock()),
+        patch(
+            "custom_components.alexa_media_secure.notify_async_unload_entry",
+            AsyncMock(),
+        ),
     ):
         assert await unload_account(
             hass,

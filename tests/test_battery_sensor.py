@@ -4,11 +4,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from custom_components.alexa_media.const import (
+from custom_components.alexa_media_secure.const import (
     CONF_EXTENDED_ENTITY_DISCOVERY,
     DATA_ALEXAMEDIA,
 )
-from custom_components.alexa_media.sensor import (
+from custom_components.alexa_media_secure.sensor import (
     AlexaBatterySensor,
     create_battery_sensors,
 )
@@ -42,7 +42,7 @@ def test_battery_sensor_value():
 
     assert sensor.native_value == 87
     assert sensor.unique_id == f"{ENTITY_ID}_battery"
-    assert sensor.device_info["identifiers"] == {("alexa_media", ENTITY_ID)}
+    assert sensor.device_info["identifiers"] == {("alexa_media_secure", ENTITY_ID)}
 
 
 def test_battery_sensor_updates():
@@ -60,7 +60,7 @@ def test_battery_sensor_updates():
 @pytest.mark.asyncio
 async def test_sensor_setup_creates_battery_sensor():
     """The sensor platform wires discovered contact batteries in setup."""
-    from custom_components.alexa_media.sensor import async_setup_platform
+    from custom_components.alexa_media_secure.sensor import async_setup_platform
 
     account_dict = {
         "devices": {
@@ -78,7 +78,7 @@ async def test_sensor_setup_creates_battery_sensor():
     hass.data = {DATA_ALEXAMEDIA: {"accounts": {EMAIL: account_dict}}}
 
     with patch(
-        "custom_components.alexa_media.sensor.add_devices",
+        "custom_components.alexa_media_secure.sensor.add_devices",
         new_callable=AsyncMock,
         return_value=True,
     ) as add_devices_mock:

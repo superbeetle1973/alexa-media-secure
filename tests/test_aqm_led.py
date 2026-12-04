@@ -8,7 +8,7 @@ from alexapy import AlexaAPI
 from homeassistant.exceptions import HomeAssistantError
 import pytest
 
-from custom_components.alexa_media.alexa_entity import (
+from custom_components.alexa_media_secure.alexa_entity import (
     get_entity_data,
     get_led_indicator_instance,
     parse_air_quality_from_coordinator,
@@ -16,9 +16,12 @@ from custom_components.alexa_media.alexa_entity import (
     parse_temperature_from_coordinator,
     sensor_polling_endpoints,
 )
-from custom_components.alexa_media.aqm_led import resolve_endpoint_id, set_led_state
-from custom_components.alexa_media.const import DATA_ALEXAMEDIA
-from custom_components.alexa_media.switch import (
+from custom_components.alexa_media_secure.aqm_led import (
+    resolve_endpoint_id,
+    set_led_state,
+)
+from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
+from custom_components.alexa_media_secure.switch import (
     LEDIndicatorSwitch,
     async_setup_platform,
 )
@@ -267,7 +270,7 @@ def test_unknown_and_identity(switch):
     assert switch.is_on is None
     assert not switch.available
     assert switch.unique_id == "aqm-entity_led_indicator"
-    assert switch.device_info["identifiers"] == {("alexa_media", "aqm-serial")}
+    assert switch.device_info["identifiers"] == {("alexa_media_secure", "aqm-serial")}
 
 
 @pytest.mark.asyncio
@@ -275,11 +278,11 @@ async def test_control_refresh_and_endpoint_cache(switch):
     """Both directions address the discovered instance and confirm via polling."""
     with (
         patch(
-            "custom_components.alexa_media.switch.resolve_endpoint_id",
+            "custom_components.alexa_media_secure.switch.resolve_endpoint_id",
             AsyncMock(return_value="endpoint"),
         ) as resolve,
         patch(
-            "custom_components.alexa_media.switch.set_led_state", AsyncMock()
+            "custom_components.alexa_media_secure.switch.set_led_state", AsyncMock()
         ) as control,
     ):
         await switch.async_turn_on()
@@ -298,7 +301,7 @@ async def test_failed_control_does_not_change_state(switch):
     """A rejection surfaces to HA without inventing a state or refreshing."""
     switch._endpoint_id = "endpoint"
     with patch(
-        "custom_components.alexa_media.switch.set_led_state",
+        "custom_components.alexa_media_secure.switch.set_led_state",
         AsyncMock(side_effect=HomeAssistantError("rejected")),
     ):
         with pytest.raises(HomeAssistantError, match="rejected"):
@@ -326,7 +329,7 @@ async def test_endpoint_resolution():
         }
     }
     with patch(
-        "custom_components.alexa_media.aqm_led.AlexaAPI._static_request",
+        "custom_components.alexa_media_secure.aqm_led.AlexaAPI._static_request",
         AsyncMock(return_value=response(body)),
     ):
         assert await resolve_endpoint_id(MagicMock(), "entity") == "endpoint"
@@ -348,7 +351,7 @@ async def test_control_request(power_on):
     }
     body = {"data": {"setEndpointFeatures": {"featureControlResponses": [result]}}}
     with patch(
-        "custom_components.alexa_media.aqm_led.AlexaAPI._static_request",
+        "custom_components.alexa_media_secure.aqm_led.AlexaAPI._static_request",
         AsyncMock(return_value=response(body)),
     ) as request:
         await set_led_state(MagicMock(), "endpoint", "42", power_on)
@@ -381,7 +384,7 @@ async def test_control_request(power_on):
 async def test_control_rejects_unconfirmed_success(body):
     """Empty, malformed and rejected responses must never claim success."""
     with patch(
-        "custom_components.alexa_media.aqm_led.AlexaAPI._static_request",
+        "custom_components.alexa_media_secure.aqm_led.AlexaAPI._static_request",
         AsyncMock(return_value=response(body)),
     ):
         with pytest.raises(HomeAssistantError):
@@ -477,7 +480,7 @@ async def test_http_errors_skip_json(status):
     reply = response(None)
     reply.status = status
     with patch(
-        "custom_components.alexa_media.aqm_led.AlexaAPI._static_request",
+        "custom_components.alexa_media_secure.aqm_led.AlexaAPI._static_request",
         AsyncMock(return_value=reply),
     ):
         with pytest.raises(HomeAssistantError, match=f"HTTP {status}"):
@@ -493,7 +496,7 @@ async def test_json_read_errors_are_home_assistant_errors(error):
     failure = error("unreadable response")
     reply.json.side_effect = failure
     with patch(
-        "custom_components.alexa_media.aqm_led.AlexaAPI._static_request",
+        "custom_components.alexa_media_secure.aqm_led.AlexaAPI._static_request",
         AsyncMock(return_value=reply),
     ):
         with pytest.raises(HomeAssistantError, match="invalid JSON") as caught:
@@ -507,7 +510,7 @@ async def test_request_errors_are_home_assistant_errors(error):
     """Transport failures retain their cause behind a Home Assistant error."""
     failure = error("request failed")
     with patch(
-        "custom_components.alexa_media.aqm_led.AlexaAPI._static_request",
+        "custom_components.alexa_media_secure.aqm_led.AlexaAPI._static_request",
         AsyncMock(side_effect=failure),
     ):
         with pytest.raises(HomeAssistantError, match="request failed") as caught:
@@ -519,7 +522,7 @@ async def test_request_errors_are_home_assistant_errors(error):
 async def test_missing_http_response():
     """An absent HTTP response is also reported through Home Assistant."""
     with patch(
-        "custom_components.alexa_media.aqm_led.AlexaAPI._static_request",
+        "custom_components.alexa_media_secure.aqm_led.AlexaAPI._static_request",
         AsyncMock(return_value=None),
     ):
         with pytest.raises(HomeAssistantError, match="No response"):
@@ -536,11 +539,11 @@ async def test_failed_command_resolves_endpoint_on_retry(switch, cached, error):
     endpoints = ["new-endpoint"] if cached else ["old-endpoint", "new-endpoint"]
     with (
         patch(
-            "custom_components.alexa_media.switch.resolve_endpoint_id",
+            "custom_components.alexa_media_secure.switch.resolve_endpoint_id",
             AsyncMock(side_effect=endpoints),
         ) as resolve,
         patch(
-            "custom_components.alexa_media.switch.set_led_state",
+            "custom_components.alexa_media_secure.switch.set_led_state",
             AsyncMock(side_effect=[failure, None]),
         ) as control,
     ):
@@ -567,11 +570,11 @@ async def test_failed_endpoint_resolution_does_not_send_command(switch):
     """A lookup failure propagates without control or a polling refresh."""
     with (
         patch(
-            "custom_components.alexa_media.switch.resolve_endpoint_id",
+            "custom_components.alexa_media_secure.switch.resolve_endpoint_id",
             AsyncMock(side_effect=HomeAssistantError("lookup failed")),
         ),
         patch(
-            "custom_components.alexa_media.switch.set_led_state", AsyncMock()
+            "custom_components.alexa_media_secure.switch.set_led_state", AsyncMock()
         ) as control,
     ):
         with pytest.raises(HomeAssistantError, match="lookup failed"):

@@ -16,8 +16,8 @@ from homeassistant.exceptions import (
 import pytest
 import voluptuous as vol
 
-from custom_components.alexa_media.const import DATA_ALEXAMEDIA, DOMAIN
-from custom_components.alexa_media.services import (
+from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA, DOMAIN
+from custom_components.alexa_media_secure.services import (
     CREATE_SMART_HOME_GROUP_SCHEMA,
     SET_SMART_HOME_DEVICE_ENABLED_SCHEMA,
     SET_SMART_HOME_GROUP_MEMBERS_SCHEMA,
@@ -135,7 +135,9 @@ def accounts(hass):
 @pytest.fixture
 def amazon():
     """Patch AlexaAPI with the signatures of the installed alexapy."""
-    with patch("custom_components.alexa_media.services.AlexaAPI", autospec=True) as api:
+    with patch(
+        "custom_components.alexa_media_secure.services.AlexaAPI", autospec=True
+    ) as api:
         api.get_appliance_groups.return_value = GROUPS
         api.get_devices_gql.return_value = ENDPOINTS
         api.create_appliance_group.return_value = {
@@ -513,7 +515,7 @@ async def test_alexa_errors_are_reported(
 
     with (
         patch(
-            "custom_components.alexa_media.services.report_relogin_required"
+            "custom_components.alexa_media_secure.services.report_relogin_required"
         ) as relogin,
         pytest.raises(HomeAssistantError, match=message) as raised,
     ):

@@ -8,15 +8,15 @@ from homeassistant.core import Context
 from homeassistant.exceptions import ServiceValidationError
 import pytest
 
-from custom_components.alexa_media import async_setup, async_unload_entry
-from custom_components.alexa_media.config_flow import OptionsFlowHandler
-from custom_components.alexa_media.const import (
+from custom_components.alexa_media_secure import async_setup, async_unload_entry
+from custom_components.alexa_media_secure.config_flow import OptionsFlowHandler
+from custom_components.alexa_media_secure.const import (
     CONF_DEBUG,
     DATA_ALEXAMEDIA,
     DEFAULT_DEBUG,
 )
-from custom_components.alexa_media.helpers import config_entry_option
-from custom_components.alexa_media.services import AlexaMediaServices
+from custom_components.alexa_media_secure.helpers import config_entry_option
+from custom_components.alexa_media_secure.services import AlexaMediaServices
 
 EMAIL = "test@example.com"  # noqa: S105
 
@@ -123,15 +123,15 @@ async def test_async_setup_registers_services_once():
 
     with (
         patch(
-            "custom_components.alexa_media.AlexaMetrics", return_value=metrics
+            "custom_components.alexa_media_secure.AlexaMetrics", return_value=metrics
         ) as metrics_cls,
         patch(
-            "custom_components.alexa_media.async_get_integration",
+            "custom_components.alexa_media_secure.async_get_integration",
             new_callable=AsyncMock,
             return_value=MagicMock(name="Alexa Media Player", version="5.19.0"),
         ),
         patch(
-            "custom_components.alexa_media.AlexaMediaServices",
+            "custom_components.alexa_media_secure.AlexaMediaServices",
             return_value=services,
         ) as services_cls,
     ):
@@ -326,10 +326,11 @@ async def test_services_survive_unloading_last_account():
     await services.register()
     registrations = hass.services.async_register.call_count
     with (
-        patch("custom_components.alexa_media.ALEXA_COMPONENTS", []),
-        patch("custom_components.alexa_media.DEPENDENT_ALEXA_COMPONENTS", []),
+        patch("custom_components.alexa_media_secure.ALEXA_COMPONENTS", []),
+        patch("custom_components.alexa_media_secure.DEPENDENT_ALEXA_COMPONENTS", []),
         patch(
-            "custom_components.alexa_media.close_connections", new_callable=AsyncMock
+            "custom_components.alexa_media_secure.close_connections",
+            new_callable=AsyncMock,
         ),
     ):
         assert await async_unload_entry(hass, MagicMock(data={"email": EMAIL}))

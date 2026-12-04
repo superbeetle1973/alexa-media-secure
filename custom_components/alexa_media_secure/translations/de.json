@@ -1,0 +1,477 @@
+{
+  "config": {
+    "abort": {
+      "login_failed": "Alexa Media Player failed to login.",
+      "reauth_successful": "Alexa Media Player successfully reauthenticated. Please ignore the \"Aborted\" message from HA.",
+      "wrong_account": "The Amazon account you logged in with does not match this entry. Log in with the same account you originally enrolled.",
+      "already_configured": "This Amazon account is already configured."
+    },
+    "error": {
+      "invalid_domain": "Unsupported Amazon region domain. Use a domain like amazon.com, amazon.co.uk, or amazon.de.",
+      "paste_required": "Paste the full redirect URL from your browser.",
+      "paste_invalid": "That URL is not a valid Amazon maplanding redirect for this region.",
+      "register_failed": "Device registration failed (the code may have expired). Restart the login and paste the URL within ~5 minutes.",
+      "try_again": "Could not reach Amazon to verify the new login. Check your connection and try again."
+    },
+    "step": {
+      "user": {
+        "data": {
+          "debug": "Advanced debug",
+          "email": "Email Address",
+          "exclude_devices": "or Exclude these devices from all (comma separated)",
+          "extended_entity_discovery": "Include additional sensors, switches and lights",
+          "include_devices": "Only include these devices (comma separated)",
+          "queue_delay": "Delay to queue multiple commands together (seconds)",
+          "scan_interval": "Scheduled polling interval (seconds)",
+          "url": "Amazon region domain (e.g., amazon.co.uk)"
+        },
+        "data_description": {
+          "debug": "Enables very verbose, trace-level logging for advanced troubleshooting.\nNot recommended for normal operation due to increased log volume.\nEnsure logger levels are set to DEBUG for full output.",
+          "email": "Only used as a label and to confirm the region — your password is never entered here."
+        },
+        "description": "Enter your Amazon account email and region. You will log in on Amazon's own page in the next step; no password or Authenticator key is entered in Home Assistant.",
+        "title": "Alexa Media Player - Account"
+      },
+      "paste": {
+        "data": {
+          "paste_url": "Pasted redirect URL"
+        },
+        "description": "1. Open this URL in your browser and log in to Amazon:\n\n{url}\n\n2. After login you land on a blank/error page at /ap/maplanding — that is expected.\n3. Copy the FULL address-bar URL and paste it below (it expires in ~5 minutes).",
+        "title": "Alexa Media Player - Complete Login ({email})"
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "restart": {
+        "name": "Neustart"
+      }
+    },
+    "number": {
+      "display_brightness": {
+        "name": "Displayhelligkeit"
+      },
+      "notification_volume": {
+        "name": "Alarm- und Benachrichtigungslautstärke"
+      }
+    },
+    "select": {
+      "alarm_sound": {
+        "name": "Alarm sound"
+      }
+    },
+    "sensor": {
+      "air_quality": {
+        "name": "Luftqualität"
+      },
+      "air_quality_carbon_monoxide": {
+        "name": "Kohlenmonoxid"
+      },
+      "air_quality_humidity": {
+        "name": "Luftfeuchtigkeit"
+      },
+      "air_quality_indoor_air_quality": {
+        "name": "Innenraumluftqualität"
+      },
+      "air_quality_particulate_matter": {
+        "name": "Feinstaub"
+      },
+      "air_quality_volatile_organic_compounds": {
+        "name": "Flüchtige organische Verbindungen"
+      },
+      "battery": {
+        "name": "Battery"
+      },
+      "next_alarm": {
+        "name": "Nächster Alarm"
+      },
+      "next_reminder": {
+        "name": "Nächste Erinnerung"
+      },
+      "next_timer": {
+        "name": "Nächster Timer"
+      },
+      "temperature": {
+        "name": "Temperatur"
+      }
+    },
+    "switch": {
+      "adaptive_brightness": {
+        "name": "Adaptive Helligkeit"
+      },
+      "ascending_alarm": {
+        "name": "Ascending alarm"
+      },
+      "display_power": {
+        "name": "Anzeige"
+      },
+      "do_not_disturb": {
+        "name": "Bitte nicht stören"
+      },
+      "repeat": {
+        "name": "Wiederholen"
+      },
+      "shuffle": {
+        "name": "Shuffle"
+      }
+    },
+    "todo": {
+      "shopping_list": {
+        "name": "Shopping list"
+      },
+      "to_do_list": {
+        "name": "To-do list"
+      }
+    }
+  },
+  "issues": {
+    "deprecated_yaml_configuration": {
+      "description": "Die YAML-Konfiguration des Alexa Media Players ist veraltet.\nBitte entfernen Sie `alexa_media_secure` aus Ihrer Konfiguration, starten Sie Home Assistant neu und verwenden Sie stattdessen die Benutzeroberfläche zur Konfiguration.\nEinstellungen > Geräte & Dienste > Integrationen > INTEGRATION HINZUFÜGEN",
+      "title": "Die YAML-Konfiguration ist veraltet"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "debug": "Erweitertes Debugging",
+          "exclude_devices": "oder diese Geräte von allen ausschließen (durch Komma getrennt)",
+          "extended_entity_discovery": "Fügen Sie zusätzliche Sensoren, Schalter und Leuchten hinzu.",
+          "include_devices": "Nur diese Geräte angeben (durch Komma getrennt)",
+          "otp_secret": "52-stelliger Authenticator-App-Schlüssel für Amazon 2SV",
+          "public_url": "Öffentliche URL, die mit extern gehosteten Diensten geteilt wird",
+          "queue_delay": "Verzögerung beim Zusammenführen mehrerer Befehle in die Warteschlange (Sekunden)",
+          "scan_interval": "Geplante Abfragehäufigkeit (Sekunden)",
+          "should_get_network": "Entdecken Sie das Alexa-Netzwerk"
+        },
+        "data_description": {
+          "debug": "Ermöglicht eine sehr ausführliche Protokollierung auf Trace-Ebene für die erweiterte Fehlerbehebung. \n Aufgrund des erhöhten Protokollvolumens wird dies für den Normalbetrieb nicht empfohlen. \n Stellen Sie sicher, dass die Protokollierungsstufe auf DEBUG eingestellt ist, um die vollständige Ausgabe zu erhalten.",
+          "otp_secret": "Beispiel: 35T5 LQSY I5IO 3EFQ LGAJ I6YB JWBY JJPR PYT7 XPPW IDAK SQBJ CVXA"
+        },
+        "description": "* Erforderliche Angabe",
+        "title": "Alexa Media Player - Rekonfiguration"
+      }
+    }
+  },
+  "services": {
+    "amazon_kids_disable": {
+      "description": "Deaktiviert Amazon Kids (Kindermodus) für ein Echo-Gerät, indem es von allen Kinderprofilen entfernt wird.",
+      "fields": {
+        "entity_id": {
+          "description": "Echo-Gerät zum Deaktivieren von Amazon Kids",
+          "name": "Medienplayer auswählen:"
+        }
+      },
+      "name": "Amazon Kids deaktivieren"
+    },
+    "amazon_kids_enable": {
+      "description": "Aktiviert Amazon Kids (Kindermodus) für ein Echo-Gerät, indem es einem Kinderprofil zugewiesen wird.",
+      "fields": {
+        "child": {
+          "description": "Kinderprofil zuweisen (Vorname oder Directed-ID)",
+          "name": "Kind"
+        },
+        "entity_id": {
+          "description": "Echo-Gerät zum Aktivieren von Amazon Kids",
+          "name": "Medienplayer auswählen:"
+        }
+      },
+      "name": "Amazon Kids aktivieren"
+    },
+    "create_alarm": {
+      "description": "Erzeugt einen Alarm auf einem Echo-Gerät.",
+      "fields": {
+        "alarm_type": {
+          "description": "Use a music selection currently present in cached Alexa alarms, matched by provider and name. IDs are not persisted.",
+          "name": "Alarm type (experimental)"
+        },
+        "days": {
+          "description": "Tage, an denen der Alarm wiederholt werden soll. Für einen einmaligen Alarm leer lassen.",
+          "name": "Wiederholen Sie dies am"
+        },
+        "entity_id": {
+          "description": "Echo-Gerät zum Einstellen des Alarms",
+          "name": "Medienplayer auswählen:"
+        },
+        "music_entity": {
+          "name": "Music station or content (match a cached Alexa music alarm)"
+        },
+        "music_provider": {
+          "name": "Music provider (match a cached Alexa music alarm)"
+        },
+        "time": {
+          "description": "Zeit bis zum Klingeln des Weckers",
+          "name": "Zeit"
+        }
+      },
+      "name": "Alarm erstellen"
+    },
+    "create_smart_home_group": {
+      "description": "Erstellt eine Smart-Home-Gruppe (einen Raum) und gibt dessen ID zurück.",
+      "fields": {
+        "appliance_ids": {
+          "description": "Geräte-IDs der Geräte, die der Gruppe hinzugefügt werden sollen.",
+          "name": "Geräte-IDs"
+        },
+        "email": {
+          "description": "Alexa-Konto, das verwendet werden soll. Erforderlich, wenn mehr als ein Konto eingerichtet ist.",
+          "name": "E-Mail-Adresse des Kontos"
+        },
+        "name": {
+          "description": "Name der neuen Gruppe.",
+          "name": "Name"
+        }
+      },
+      "name": "Smart-Home-Gruppe erstellen"
+    },
+    "delete_alarm": {
+      "description": "Löscht einen Echo-Alarm.",
+      "fields": {
+        "alarm_id": {
+          "description": "Die Alarm-ID, aus dem Attribut „sorted_all“ des nächsten Alarmsensors des Geräts.",
+          "name": "Alarm-ID"
+        },
+        "entity_id": {
+          "description": "Echo-Gerät, der Alarm ist eingeschaltet",
+          "name": "Medienplayer auswählen:"
+        }
+      },
+      "name": "Alarm löschen"
+    },
+    "delete_smart_home_group": {
+      "description": "Löscht eine Smart-Home-Gruppe. Die zugehörigen Geräte bleiben im Konto.",
+      "fields": {
+        "email": {
+          "description": "Alexa-Konto, das verwendet werden soll. Erforderlich, wenn mehr als ein Konto eingerichtet ist.",
+          "name": "E-Mail-Adresse des Kontos"
+        },
+        "group_id": {
+          "description": "ID der Gruppe, von get_smart_home_groups.",
+          "name": "Gruppen-ID"
+        }
+      },
+      "name": "Smart-Home-Gruppe löschen"
+    },
+    "disable_alarm": {
+      "description": "Schaltet einen Echo-Alarm aus, ohne ihn zu löschen.",
+      "fields": {
+        "alarm_id": {
+          "description": "Die Alarm-ID, aus dem Attribut „sorted_all“ des nächsten Alarmsensors des Geräts.",
+          "name": "Alarm-ID"
+        },
+        "entity_id": {
+          "description": "Echo-Gerät, der Alarm ist eingeschaltet",
+          "name": "Medienplayer auswählen:"
+        }
+      },
+      "name": "Alarm deaktivieren"
+    },
+    "discover_smart_home_devices": {
+      "description": "Startet eine Suche nach Alexa-Smart-Home-Geräten, ähnlich der Gerätesuche in der Alexa-App. Auch Echo-Geräte mit einem Zigbee-Hub werden gefunden, sodass neue Geräte ohne Gruppenzugehörigkeit zum Konto hinzugefügt werden können.",
+      "fields": {
+        "email": {
+          "description": "Alexa-Konto, das verwendet werden soll. Erforderlich, wenn mehr als ein Konto eingerichtet ist.",
+          "name": "E-Mail-Adresse des Kontos"
+        }
+      },
+      "name": "Entdecken Sie Smart-Home-Geräte"
+    },
+    "enable_alarm": {
+      "description": "Schaltet einen Echo-Wecker ein.",
+      "fields": {
+        "alarm_id": {
+          "description": "Die Alarm-ID, aus dem Attribut „sorted_all“ des nächsten Alarmsensors des Geräts.",
+          "name": "Alarm-ID"
+        },
+        "entity_id": {
+          "description": "Echo-Gerät, der Alarm ist eingeschaltet",
+          "name": "Medienplayer auswählen:"
+        }
+      },
+      "name": "Alarm aktivieren"
+    },
+    "enable_network_discovery": {
+      "description": "Aktiviert die Alexa-Netzwerkerkennung erneut, sodass beim nächsten Abfragezyklus die Alexa-Geräte für die ausgewählten Konten erneut erkannt werden.",
+      "fields": {
+        "email": {
+          "description": "Optionale E-Mail-Adresse oder Liste von E-Mail-Adressen Ihres Alexa-Kontos. Falls leer, werden alle bekannten Konten aktualisiert.",
+          "name": "E-Mail-Adresse"
+        }
+      },
+      "name": "Aktivieren Sie die Netzwerkerkennung"
+    },
+    "force_logout": {
+      "description": "Logout erzwingen. Primär für Debugging genutzt.",
+      "fields": {
+        "email": {
+          "description": "Zu löschende Accounts. Falls leer, werden alle gelöscht.",
+          "name": "E-Mail-Adresse"
+        }
+      },
+      "name": "Logout erzwingen"
+    },
+    "forget_smart_home_device": {
+      "description": "Entfernt ein Smart-Home-Gerät aus dem Alexa-Konto. Es kann bei einer späteren Gerätesuche wieder hinzugefügt werden.",
+      "fields": {
+        "email": {
+          "description": "Alexa-Konto, das verwendet werden soll. Erforderlich, wenn mehr als ein Konto eingerichtet ist.",
+          "name": "E-Mail-Adresse des Kontos"
+        },
+        "endpoint_id": {
+          "description": "Endpunkt-ID des Geräts, von get_smart_home_groups.",
+          "name": "Endpunkt-ID"
+        }
+      },
+      "name": "Vergessen Sie Smart-Home-Geräte."
+    },
+    "get_history_records": {
+      "description": "Analysiert die Verlaufsdatensätze für das angegebene Gerät",
+      "fields": {
+        "entity_id": {
+          "description": "Entität, für die der Verlauf abgerufen werden soll",
+          "name": "Mediaplayer auswählen:"
+        },
+        "entries": {
+          "description": "Anzahl der abzurufenden Einträge",
+          "name": "Anzahl der Einträge"
+        }
+      },
+      "name": "Verlaufsdatensätze abrufen"
+    },
+    "get_smart_home_groups": {
+      "description": "Gibt die Smart-Home-Gruppen (Räume) eines Alexa-Kontos und dessen Smart-Home-Geräte mit ihren Endpunkt- und Geräte-IDs zurück.",
+      "fields": {
+        "email": {
+          "description": "Alexa-Konto, das verwendet werden soll. Erforderlich, wenn mehr als ein Konto eingerichtet ist.",
+          "name": "E-Mail-Adresse des Kontos"
+        }
+      },
+      "name": "Smart-Home-Gruppen"
+    },
+    "list_alarms": {
+      "description": "Returns cached alarm metadata for one Echo, including music station/provider.",
+      "fields": {
+        "entity_id": {
+          "name": "Entity"
+        }
+      },
+      "name": "List alarms (experimental)"
+    },
+    "rename_smart_home_device": {
+      "description": "Benennt ein Smart-Home-Gerät im Alexa-Konto um. Alexa akzeptiert keine Namen mit Unterstrich.",
+      "fields": {
+        "email": {
+          "description": "Alexa-Konto, das verwendet werden soll. Erforderlich, wenn mehr als ein Konto eingerichtet ist.",
+          "name": "E-Mail-Adresse des Kontos"
+        },
+        "endpoint_id": {
+          "description": "Endpunkt-ID des Geräts, von get_smart_home_groups.",
+          "name": "Endpunkt-ID"
+        },
+        "name": {
+          "description": "Neuer Name des Geräts.",
+          "name": "Name"
+        }
+      },
+      "name": "Smart-Home-Gerät umbenennen"
+    },
+    "rename_smart_home_group": {
+      "description": "Eine Smart-Home-Gruppe wird umbenannt, die zugehörigen Geräte bleiben jedoch erhalten.",
+      "fields": {
+        "email": {
+          "description": "Alexa-Konto, das verwendet werden soll. Erforderlich, wenn mehr als ein Konto eingerichtet ist.",
+          "name": "E-Mail-Adresse des Kontos"
+        },
+        "group_id": {
+          "description": "ID der Gruppe, von get_smart_home_groups.",
+          "name": "Gruppen-ID"
+        },
+        "name": {
+          "description": "Neuer Name der Gruppe.",
+          "name": "Name"
+        }
+      },
+      "name": "Smart-Home-Gruppe umbenennen"
+    },
+    "repeat_last_message": {
+      "description": "Sends the last TTS message or announcement sent to an Echo by the notify service again. Messages are kept until Home Assistant restarts or the integration reloads.",
+      "fields": {
+        "entity_id": {
+          "description": "Echo devices to repeat the last message on",
+          "name": "Select media players:"
+        }
+      },
+      "name": "Repeat Last Message"
+    },
+    "restore_volume": {
+      "description": "Vorherige Lautstärke auf dem Alexa-Mediaplayer-Gerät wiederherstellen",
+      "fields": {
+        "entity_id": {
+          "description": "Entität zum Wiederherstellen der vorherigen Lautstärke auf",
+          "name": "Mediaplayer auswählen:"
+        }
+      },
+      "name": "Vorherige Lautstärke wiederherstellen"
+    },
+    "set_smart_home_device_enabled": {
+      "description": "Aktiviert oder deaktiviert ein Smart-Home-Gerät im Alexa-Konto.",
+      "fields": {
+        "email": {
+          "description": "Alexa-Konto, das verwendet werden soll. Erforderlich, wenn mehr als ein Konto eingerichtet ist.",
+          "name": "E-Mail-Adresse des Kontos"
+        },
+        "enabled": {
+          "description": "Ob das Gerät aktiviert ist.",
+          "name": "Ermöglicht"
+        },
+        "endpoint_id": {
+          "description": "Endpunkt-ID des Geräts, von get_smart_home_groups.",
+          "name": "Endpunkt-ID"
+        }
+      },
+      "name": "Smart-Home-Gerät aktivieren oder deaktivieren"
+    },
+    "set_smart_home_group_members": {
+      "description": "Ersetzt die Geräte-IDs einer Smart-Home-Gruppe. Die aktuellen Geräte-IDs werden mit `get_smart_home_groups` ausgelesen, und die gewünschten IDs bleiben erhalten. Echo-Geräte, die einem Raum zugewiesen sind, behalten ihre Raumzuordnung.",
+      "fields": {
+        "appliance_ids": {
+          "description": "Geräte-IDs aller Geräte, die die Gruppe enthalten soll. Echo-Geräte sind nicht Teil dieser Liste. Eine leere Liste entfernt alle Geräte.",
+          "name": "Geräte-IDs"
+        },
+        "email": {
+          "description": "Alexa-Konto, das verwendet werden soll. Erforderlich, wenn mehr als ein Konto eingerichtet ist.",
+          "name": "E-Mail-Adresse des Kontos"
+        },
+        "group_id": {
+          "description": "ID der Gruppe, von get_smart_home_groups.",
+          "name": "Gruppen-ID"
+        }
+      },
+      "name": "Smart-Home-Gruppenmitglieder festlegen"
+    },
+    "skip_next_alarm": {
+      "description": "Anfragen, die das nächste Auftreten eines aktiven, wiederkehrenden Echo-Alarms überspringen. Überprüfen Sie den nächsten Alarmsensor nach der Aktualisierung, bevor Sie ihn erneut aufrufen.",
+      "fields": {
+        "alarm_id": {
+          "description": "Die Alarm-ID, aus dem Attribut „sorted_all“ des nächsten Alarmsensors des Geräts.",
+          "name": "Alarm-ID"
+        },
+        "entity_id": {
+          "description": "Echo-Gerät, der Alarm ist eingeschaltet",
+          "name": "Medienplayer auswählen:"
+        }
+      },
+      "name": "Nächsten Alarm überspringen"
+    },
+    "update_last_called": {
+      "description": "Erzwingt eine Aktualisierung des zuletzt aufgerufenen Echo-Geräts für jedes Alexa-Konto.",
+      "fields": {
+        "email": {
+          "description": "Liste der zu aktualisierenden Alexa-Konten. Wenn leer, werden alle bekannten Konten aktualisiert.",
+          "name": "E-Mail-Adresse"
+        }
+      },
+      "name": "Aktualisiere den zuletzt aufgerufenen Sensor"
+    }
+  }
+}

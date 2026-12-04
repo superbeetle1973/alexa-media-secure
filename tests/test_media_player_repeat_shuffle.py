@@ -12,8 +12,8 @@ from homeassistant.components.media_player.const import (
 )
 import pytest
 
-from custom_components.alexa_media.media_player import AlexaClient
-from custom_components.alexa_media.switch import RepeatSwitch, ShuffleSwitch
+from custom_components.alexa_media_secure.media_player import AlexaClient
+from custom_components.alexa_media_secure.switch import RepeatSwitch, ShuffleSwitch
 
 
 @pytest.fixture

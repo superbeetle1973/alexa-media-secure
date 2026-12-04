@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import pytest
 
-from custom_components.alexa_media.const import (
+from custom_components.alexa_media_secure.const import (
     ALEXA_AIR_QUALITY_DEVICE_CLASS,
     ALEXA_COMPONENTS,
     ALEXA_ICON_CONVERSION,
@@ -45,16 +45,16 @@ class TestConstants:
 
     def test_notify_url_based_on_project(self):
         """Test that notify URL is based on project URL."""
-        expected_notify_url = f"{PROJECT_URL}wiki/Configuration%3A-Notification-Component#use-the-notifyalexa_media-service"
+        expected_notify_url = f"{PROJECT_URL}wiki/Configuration%3A-Notification-Component#use-the-notifyalexa_media_secure-service"
         assert NOTIFY_URL == expected_notify_url
 
     def test_domain_value(self):
         """Test that domain is set correctly."""
-        assert DOMAIN == "alexa_media"
+        assert DOMAIN == "alexa_media_secure"
 
     def test_data_alexamedia_value(self):
         """Test that DATA_ALEXAMEDIA matches domain."""
-        assert DATA_ALEXAMEDIA == "alexa_media"
+        assert DATA_ALEXAMEDIA == "alexa_media_secure"
         assert DATA_ALEXAMEDIA == DOMAIN
 
     def test_play_scan_interval_type(self):
@@ -276,7 +276,7 @@ class TestUnitConversionConstants:
         const.py's resolved constants equal whichever of the two pairs
         homeassistant.const actually provides in this environment.
         """
-        from custom_components.alexa_media.const import (
+        from custom_components.alexa_media_secure.const import (
             _MICROGRAMS_PER_CUBIC_METER,
             _PARTS_PER_MILLION,
         )

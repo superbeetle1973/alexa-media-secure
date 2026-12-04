@@ -12,8 +12,8 @@ from unittest.mock import AsyncMock, MagicMock
 from homeassistant.exceptions import PlatformNotReady
 import pytest
 
-from custom_components.alexa_media import switch as switch_platform
-from custom_components.alexa_media.const import (
+from custom_components.alexa_media_secure import switch as switch_platform
+from custom_components.alexa_media_secure.const import (
     CONF_EXTENDED_ENTITY_DISCOVERY,
     DATA_ALEXAMEDIA,
 )
@@ -227,7 +227,7 @@ async def test_unload_removes_every_switch(mock_hass):
     entry = MagicMock()
     entry.data = {"email": email}
 
-    from custom_components.alexa_media.switch import async_unload_entry
+    from custom_components.alexa_media_secure.switch import async_unload_entry
 
     assert await async_unload_entry(mock_hass, entry)
     dnd.async_remove.assert_awaited_once()

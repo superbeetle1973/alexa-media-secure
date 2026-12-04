@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from homeassistant.core import Context
 import pytest
 
-from custom_components.alexa_media.const import DATA_ALEXAMEDIA
-from custom_components.alexa_media.services import AlexaMediaServices
+from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
+from custom_components.alexa_media_secure.services import AlexaMediaServices
 
 
 @pytest.fixture
@@ -30,7 +30,7 @@ def setup():
     }
     services = AlexaMediaServices(hass, {})
     with (
-        patch("custom_components.alexa_media.services.AlexaAPI") as api,
+        patch("custom_components.alexa_media_secure.services.AlexaAPI") as api,
         patch.object(
             AlexaMediaServices,
             "_resolve_device",

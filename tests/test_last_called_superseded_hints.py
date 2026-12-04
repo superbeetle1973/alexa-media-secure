@@ -6,7 +6,7 @@ device that pushed no hint (a Sonos pushes only the volume change) is the one
 that was really spoken to.
 """
 
-from custom_components.alexa_media import (
+from custom_components.alexa_media_secure import (
     _drop_superseded_last_called_activity,
     _queue_last_called_activity,
     _remove_last_called_activity_entries_unless_renewed,
@@ -14,7 +14,9 @@ from custom_components.alexa_media import (
     _snapshot_last_called_activity_queue,
     _superseded_last_called_activity_keys,
 )
-from custom_components.alexa_media.const import LAST_CALLED_STALE_FUDGE_MS as FUDGE
+from custom_components.alexa_media_secure.const import (
+    LAST_CALLED_STALE_FUDGE_MS as FUDGE,
+)
 
 SERIALS = {"ECHO_A", "ECHO_B", "SONOS"}
 HINT_TS = 1_000_000

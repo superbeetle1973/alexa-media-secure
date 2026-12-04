@@ -10,7 +10,7 @@ from alexapy import AlexaAPI
 from alexapy.errors import AlexapyConnectionError
 import pytest
 
-from custom_components.alexa_media.alexa_entity import (
+from custom_components.alexa_media_secure.alexa_entity import (
     _RETAINED_SAMPLE_TTL,
     get_entity_data,
     has_capability,
@@ -408,7 +408,8 @@ async def test_mixed_poll_returns_graphql_state_when_phoenix_times_out(monkeypat
         await asyncio.Event().wait()
 
     monkeypatch.setattr(
-        "custom_components.alexa_media.alexa_entity._LEGACY_MIXED_POLL_TIMEOUT", 0.01
+        "custom_components.alexa_media_secure.alexa_entity._LEGACY_MIXED_POLL_TIMEOUT",
+        0.01,
     )
     monkeypatch.setattr(
         AlexaAPI,
@@ -534,7 +535,7 @@ async def test_mixed_poll_diagnostics_preserve_samples(
     )
     monkeypatch.setattr(AlexaAPI, "get_entity_state_gql", graph, raising=False)
     monkeypatch.setattr(AlexaAPI, "get_entity_state", phoenix)
-    logger = "custom_components.alexa_media.alexa_entity"
+    logger = "custom_components.alexa_media_secure.alexa_entity"
     with caplog.at_level(logging.DEBUG, logger=logger):
         assert (
             await get_entity_data(

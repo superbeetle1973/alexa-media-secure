@@ -8,9 +8,9 @@ from unittest.mock import MagicMock, patch
 from homeassistant.helpers import device_registry as dr, frame
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.alexa_media.media_player import AlexaClient
+from custom_components.alexa_media_secure.media_player import AlexaClient
 
-COMPONENT = Path(__file__).parents[1] / "custom_components" / "alexa_media"
+COMPONENT = Path(__file__).parents[1] / "custom_components" / "alexa_media_secure"
 
 
 def make_client(friendly_name=None):
@@ -64,7 +64,7 @@ def deprecated_registry_calls(source):
 
 def test_registry_guard_detects_deprecated_lookup():
     """The guard must flag the call it is supposed to prevent."""
-    source = "registry.async_get_device(identifiers={('alexa_media', 'SERIAL')})"
+    source = "registry.async_get_device(identifiers={('alexa_media_secure', 'SERIAL')})"
     assert deprecated_registry_calls(source) == [1]
 
 
@@ -87,7 +87,7 @@ async def test_refresh_does_not_report_deprecated_registry_usage(hass, caplog):
     caplog.set_level(logging.WARNING, logger="homeassistant.helpers.frame")
 
     client = make_client()
-    config_entry = MockConfigEntry(domain="alexa_media")
+    config_entry = MockConfigEntry(version=2, domain="alexa_media_secure")
     config_entry.add_to_hass(hass)
     registry = dr.async_get(hass)
     registered = registry.async_get_or_create(
@@ -118,7 +118,7 @@ async def test_refresh_before_registration_leaves_registry_to_hass(hass):
 
     with (
         patch(
-            "custom_components.alexa_media.media_player.dr.async_get"
+            "custom_components.alexa_media_secure.media_player.dr.async_get"
         ) as get_registry,
         patch.object(client, "schedule_update_ha_state"),
     ):

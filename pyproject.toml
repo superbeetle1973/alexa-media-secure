@@ -38,7 +38,7 @@ version_toml = [
   "pyproject.toml:tool.poetry.version"
 ]
 version_variables = [
-  "custom_components/alexa_media/manifest.json:version"
+  "custom_components/alexa_media_secure/manifest.json:version"
 ]
 build_command = "echo"
 

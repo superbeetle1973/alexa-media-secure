@@ -25,13 +25,13 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-import custom_components.alexa_media as alexa_media
-from custom_components.alexa_media import (
+import custom_components.alexa_media_secure as alexa_media_secure
+from custom_components.alexa_media_secure import (
     _register_account_device,
     account_device_identifier,
 )
-from custom_components.alexa_media.const import DATA_ALEXAMEDIA, DOMAIN
-from custom_components.alexa_media.todo import (
+from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA, DOMAIN
+from custom_components.alexa_media_secure.todo import (
     ACCOUNT_KEY,
     LISTS_DISCOVERY_RETRY_DELAYS,
     LISTS_REFRESH_COOLDOWN,
@@ -98,7 +98,7 @@ def api():
     )
     mock.update_list_item = AsyncMock(return_value={"itemInfo": {"itemId": "milk"}})
     mock.delete_list_item = AsyncMock(return_value=True)
-    with patch("custom_components.alexa_media.todo.AlexaAPI", mock):
+    with patch("custom_components.alexa_media_secure.todo.AlexaAPI", mock):
         yield mock
 
 
@@ -128,12 +128,12 @@ async def entry(hass, account):
     async def _unload_entry(hass, config_entry):
         return await hass.config_entries.async_unload_platforms(config_entry, ["todo"])
 
-    config_entry = MockConfigEntry(domain=DOMAIN, data={CONF_EMAIL: EMAIL})
+    config_entry = MockConfigEntry(version=2, domain=DOMAIN, data={CONF_EMAIL: EMAIL})
     config_entry.add_to_hass(hass)
     with (
-        patch.object(alexa_media, "async_setup", AsyncMock(return_value=True)),
-        patch.object(alexa_media, "async_setup_entry", _setup_entry),
-        patch.object(alexa_media, "async_unload_entry", _unload_entry),
+        patch.object(alexa_media_secure, "async_setup", AsyncMock(return_value=True)),
+        patch.object(alexa_media_secure, "async_setup_entry", _setup_entry),
+        patch.object(alexa_media_secure, "async_unload_entry", _unload_entry),
     ):
         yield config_entry
         if config_entry.state is ConfigEntryState.LOADED:
@@ -180,7 +180,7 @@ async def test_lists_become_entities_on_the_account_device(hass, api, entry):
     assert custom.endswith("_hardware_store")
 
     strings = json.loads(
-        (Path(alexa_media.__file__).parent / "strings.json").read_text()
+        (Path(alexa_media_secure.__file__).parent / "strings.json").read_text()
     )["entity"]["todo"]
     assert registry.async_get(shop).translation_key == "shopping_list"
     assert registry.async_get(todo).translation_key == "to_do_list"
@@ -649,13 +649,14 @@ async def test_entry_unload_unloads_the_lists_only_when_loaded(forwarded):
     }
     config_entry = MagicMock(data={"email": EMAIL})
     with (
-        patch("custom_components.alexa_media.ALEXA_COMPONENTS", []),
-        patch("custom_components.alexa_media.DEPENDENT_ALEXA_COMPONENTS", []),
+        patch("custom_components.alexa_media_secure.ALEXA_COMPONENTS", []),
+        patch("custom_components.alexa_media_secure.DEPENDENT_ALEXA_COMPONENTS", []),
         patch(
-            "custom_components.alexa_media.close_connections", new_callable=AsyncMock
+            "custom_components.alexa_media_secure.close_connections",
+            new_callable=AsyncMock,
         ),
     ):
-        assert await alexa_media.async_unload_entry(hass, config_entry)
+        assert await alexa_media_secure.async_unload_entry(hass, config_entry)
 
     unloaded = [
         call.args
@@ -682,9 +683,9 @@ async def test_a_failed_list_unload_keeps_the_account(unload):
     }
     config_entry = MagicMock(data={"email": EMAIL})
     with patch(
-        "custom_components.alexa_media.close_connections", new_callable=AsyncMock
+        "custom_components.alexa_media_secure.close_connections", new_callable=AsyncMock
     ) as close_connections:
-        assert await alexa_media.async_unload_entry(hass, config_entry) is False
+        assert await alexa_media_secure.async_unload_entry(hass, config_entry) is False
 
     unload.assert_awaited_once_with(config_entry, "todo")
     assert hass.data[DATA_ALEXAMEDIA]["accounts"][EMAIL] is account
@@ -787,7 +788,7 @@ async def test_login_errors_report_relogin_once_per_episode(hass, api, entry, ac
     login = account["login_obj"]
 
     with patch(
-        "custom_components.alexa_media.todo.report_relogin_required",
+        "custom_components.alexa_media_secure.todo.report_relogin_required",
         return_value=True,
     ) as report:
         api.get_lists.side_effect = AlexapyLoginError("401")

@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
 
-from custom_components.alexa_media.const import CONF_QUEUE_DELAY, DATA_ALEXAMEDIA
+from custom_components.alexa_media_secure.const import CONF_QUEUE_DELAY, DATA_ALEXAMEDIA
 
 # Try to import the state constants
 try:
@@ -36,19 +36,19 @@ def mock_alexapy_helpers():
         patch("alexapy.hide_serial", side_effect=lambda x: str(x) if x else ""),
         patch("alexapy.hide_email", side_effect=lambda x: str(x) if x else ""),
         patch(
-            "custom_components.alexa_media.alarm_control_panel.hide_serial",
+            "custom_components.alexa_media_secure.alarm_control_panel.hide_serial",
             side_effect=lambda x: str(x) if x else "",
         ),
         patch(
-            "custom_components.alexa_media.alarm_control_panel.hide_email",
+            "custom_components.alexa_media_secure.alarm_control_panel.hide_email",
             side_effect=lambda x: str(x) if x else "",
         ),
         patch(
-            "custom_components.alexa_media.entity.hide_email",
+            "custom_components.alexa_media_secure.entity.hide_email",
             side_effect=lambda x: str(x) if x else "",
         ),
         patch(
-            "custom_components.alexa_media.helpers.hide_email",
+            "custom_components.alexa_media_secure.helpers.hide_email",
             side_effect=lambda x: str(x) if x else "",
         ),
     ):
@@ -81,7 +81,7 @@ class TestApplianceIdExtraction:
 
     def _create_panel(self, appliance_id: str, email: str = "test@example.com"):
         """Create an AlexaAlarmControlPanel with the given appliance_id."""
-        from custom_components.alexa_media.alarm_control_panel import (
+        from custom_components.alexa_media_secure.alarm_control_panel import (
             AlexaAlarmControlPanel,
         )
 
@@ -123,7 +123,7 @@ class TestApplianceIdExtraction:
 
         with patch.object(panel.coordinator, "async_request_refresh", AsyncMock()):
             with patch(
-                "custom_components.alexa_media.alarm_control_panel.sleep",
+                "custom_components.alexa_media_secure.alarm_control_panel.sleep",
                 AsyncMock(),
             ):
                 await panel._async_alarm_set(STATE_ALARM_ARMED_AWAY)
@@ -165,7 +165,7 @@ class TestApplianceIdExtraction:
 
         with patch.object(panel.coordinator, "async_request_refresh", AsyncMock()):
             with patch(
-                "custom_components.alexa_media.alarm_control_panel.sleep",
+                "custom_components.alexa_media_secure.alarm_control_panel.sleep",
                 AsyncMock(),
             ):
                 # This should NOT raise IndexError
@@ -211,7 +211,7 @@ class TestApplianceIdExtraction:
 
         with patch.object(panel.coordinator, "async_request_refresh", AsyncMock()):
             with patch(
-                "custom_components.alexa_media.alarm_control_panel.sleep",
+                "custom_components.alexa_media_secure.alarm_control_panel.sleep",
                 AsyncMock(),
             ):
                 await panel._async_alarm_set(STATE_ALARM_DISARMED)
@@ -242,7 +242,7 @@ class TestApplianceIdExtraction:
 
         with patch.object(panel.coordinator, "async_request_refresh", AsyncMock()):
             with patch(
-                "custom_components.alexa_media.alarm_control_panel.sleep",
+                "custom_components.alexa_media_secure.alarm_control_panel.sleep",
                 AsyncMock(),
             ):
                 await panel._async_alarm_set(STATE_ALARM_ARMED_AWAY)
@@ -259,7 +259,7 @@ class TestAsyncAlarmSet:
         self, appliance_id: str = "A_B_C", email: str = "test@example.com"
     ):
         """Create an AlexaAlarmControlPanel for testing."""
-        from custom_components.alexa_media.alarm_control_panel import (
+        from custom_components.alexa_media_secure.alarm_control_panel import (
             AlexaAlarmControlPanel,
         )
 
@@ -279,7 +279,7 @@ class TestAsyncAlarmSet:
         panel = self._create_panel()
 
         with patch(
-            "custom_components.alexa_media.alarm_control_panel._LOGGER"
+            "custom_components.alexa_media_secure.alarm_control_panel._LOGGER"
         ) as mock_logger:
             await panel._async_alarm_set("INVALID_COMMAND")
             mock_logger.error.assert_called_once()
@@ -343,7 +343,7 @@ class TestAlarmControlPanelProperties:
 
     def _create_panel(self):
         """Create an AlexaAlarmControlPanel for testing."""
-        from custom_components.alexa_media.alarm_control_panel import (
+        from custom_components.alexa_media_secure.alarm_control_panel import (
             AlexaAlarmControlPanel,
         )
 
@@ -372,7 +372,7 @@ class TestAlarmControlPanelProperties:
         """Test state property returns armed away when coordinator says ARMED_AWAY."""
         panel = self._create_panel()
         with patch(
-            "custom_components.alexa_media.alarm_control_panel.parse_guard_state_from_coordinator",
+            "custom_components.alexa_media_secure.alarm_control_panel.parse_guard_state_from_coordinator",
             return_value="ARMED_AWAY",
         ):
             assert panel.state == STATE_ALARM_ARMED_AWAY
@@ -381,7 +381,7 @@ class TestAlarmControlPanelProperties:
         """Test state property returns disarmed for any other state."""
         panel = self._create_panel()
         with patch(
-            "custom_components.alexa_media.alarm_control_panel.parse_guard_state_from_coordinator",
+            "custom_components.alexa_media_secure.alarm_control_panel.parse_guard_state_from_coordinator",
             return_value="HOME",
         ):
             assert panel.state == STATE_ALARM_DISARMED
@@ -416,7 +416,7 @@ class TestAlarmArmDisarm:
 
     def _create_panel(self):
         """Create an AlexaAlarmControlPanel for testing."""
-        from custom_components.alexa_media.alarm_control_panel import (
+        from custom_components.alexa_media_secure.alarm_control_panel import (
             AlexaAlarmControlPanel,
         )
 
@@ -463,7 +463,7 @@ class TestAsyncSetupPlatform:
         """Test that missing account raises ConfigEntryNotReady."""
         from homeassistant.exceptions import ConfigEntryNotReady
 
-        from custom_components.alexa_media.alarm_control_panel import (
+        from custom_components.alexa_media_secure.alarm_control_panel import (
             async_setup_platform,
         )
 
@@ -479,7 +479,7 @@ class TestAsyncSetupPlatform:
         """Test setup with discovery_info providing the account."""
         from homeassistant.exceptions import ConfigEntryNotReady
 
-        from custom_components.alexa_media.alarm_control_panel import (
+        from custom_components.alexa_media_secure.alarm_control_panel import (
             async_setup_platform,
         )
 
@@ -498,10 +498,10 @@ class TestAsyncSetupPlatform:
         """Test that unloaded media player raises ConfigEntryNotReady."""
         from homeassistant.exceptions import ConfigEntryNotReady
 
-        from custom_components.alexa_media.alarm_control_panel import (
+        from custom_components.alexa_media_secure.alarm_control_panel import (
             async_setup_platform,
         )
-        from custom_components.alexa_media.const import DATA_ALEXAMEDIA
+        from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
 
         hass = MagicMock()
         account = "test@example.com"
@@ -526,10 +526,10 @@ class TestAsyncSetupPlatform:
     @pytest.mark.asyncio
     async def test_setup_platform_no_guard_entities(self):
         """Test setup when no guard entities exist."""
-        from custom_components.alexa_media.alarm_control_panel import (
+        from custom_components.alexa_media_secure.alarm_control_panel import (
             async_setup_platform,
         )
-        from custom_components.alexa_media.const import DATA_ALEXAMEDIA
+        from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
 
         hass = MagicMock()
         account = "test@example.com"
@@ -548,7 +548,7 @@ class TestAsyncSetupPlatform:
         }
 
         with patch(
-            "custom_components.alexa_media.alarm_control_panel.add_devices",
+            "custom_components.alexa_media_secure.alarm_control_panel.add_devices",
             AsyncMock(return_value=True),
         ) as mock_add:
             result = await async_setup_platform(hass, config, add_devices_callback)
@@ -561,10 +561,10 @@ class TestAsyncSetupPlatform:
     @pytest.mark.asyncio
     async def test_setup_platform_guard_entity_already_added(self):
         """Test setup when guard entity is already added."""
-        from custom_components.alexa_media.alarm_control_panel import (
+        from custom_components.alexa_media_secure.alarm_control_panel import (
             async_setup_platform,
         )
-        from custom_components.alexa_media.const import DATA_ALEXAMEDIA
+        from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
 
         hass = MagicMock()
         account = "test@example.com"
@@ -599,7 +599,7 @@ class TestAsyncSetupPlatform:
         }
 
         with patch(
-            "custom_components.alexa_media.alarm_control_panel.add_devices",
+            "custom_components.alexa_media_secure.alarm_control_panel.add_devices",
             AsyncMock(return_value=True),
         ) as mock_add:
             result = await async_setup_platform(hass, config, add_devices_callback)
@@ -611,10 +611,10 @@ class TestAsyncSetupPlatform:
     @pytest.mark.asyncio
     async def test_setup_platform_adds_new_guard_entity(self):
         """Test setup adds a new guard entity successfully."""
-        from custom_components.alexa_media.alarm_control_panel import (
+        from custom_components.alexa_media_secure.alarm_control_panel import (
             async_setup_platform,
         )
-        from custom_components.alexa_media.const import DATA_ALEXAMEDIA
+        from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
 
         hass = MagicMock()
         account = "test@example.com"
@@ -644,7 +644,7 @@ class TestAsyncSetupPlatform:
         }
 
         with patch(
-            "custom_components.alexa_media.alarm_control_panel.add_devices",
+            "custom_components.alexa_media_secure.alarm_control_panel.add_devices",
             AsyncMock(return_value=True),
         ) as mock_add:
             result = await async_setup_platform(hass, config, add_devices_callback)
@@ -656,10 +656,10 @@ class TestAsyncSetupPlatform:
     @pytest.mark.asyncio
     async def test_setup_platform_with_guard_media_players(self):
         """Test setup with guard-capable media players."""
-        from custom_components.alexa_media.alarm_control_panel import (
+        from custom_components.alexa_media_secure.alarm_control_panel import (
             async_setup_platform,
         )
-        from custom_components.alexa_media.const import DATA_ALEXAMEDIA
+        from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
 
         hass = MagicMock()
         account = "test@example.com"
@@ -693,7 +693,7 @@ class TestAsyncSetupPlatform:
         }
 
         with patch(
-            "custom_components.alexa_media.alarm_control_panel.add_devices",
+            "custom_components.alexa_media_secure.alarm_control_panel.add_devices",
             AsyncMock(return_value=True),
         ):
             result = await async_setup_platform(hass, config, add_devices_callback)
@@ -706,7 +706,9 @@ class TestAsyncSetupEntry:
     @pytest.mark.asyncio
     async def test_setup_entry_calls_setup_platform(self):
         """Test that setup_entry delegates to setup_platform."""
-        from custom_components.alexa_media.alarm_control_panel import async_setup_entry
+        from custom_components.alexa_media_secure.alarm_control_panel import (
+            async_setup_entry,
+        )
 
         hass = MagicMock()
         config_entry = MagicMock()
@@ -714,7 +716,7 @@ class TestAsyncSetupEntry:
         async_add_devices = MagicMock()
 
         with patch(
-            "custom_components.alexa_media.alarm_control_panel.async_setup_platform",
+            "custom_components.alexa_media_secure.alarm_control_panel.async_setup_platform",
             AsyncMock(return_value=True),
         ) as mock_setup:
             result = await async_setup_entry(hass, config_entry, async_add_devices)
@@ -730,8 +732,10 @@ class TestAsyncUnloadEntry:
     @pytest.mark.asyncio
     async def test_unload_entry_removes_devices(self):
         """Test that unload_entry removes all alarm panel devices."""
-        from custom_components.alexa_media.alarm_control_panel import async_unload_entry
-        from custom_components.alexa_media.const import DATA_ALEXAMEDIA
+        from custom_components.alexa_media_secure.alarm_control_panel import (
+            async_unload_entry,
+        )
+        from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
 
         hass = MagicMock()
         entry = MagicMock()
@@ -769,7 +773,7 @@ class TestSupportedFeatures:
 
     def _create_panel(self):
         """Create an AlexaAlarmControlPanel for testing."""
-        from custom_components.alexa_media.alarm_control_panel import (
+        from custom_components.alexa_media_secure.alarm_control_panel import (
             AlexaAlarmControlPanel,
         )
 
@@ -797,7 +801,7 @@ class TestAttributeErrorHandling:
 
     def _create_panel(self):
         """Create an AlexaAlarmControlPanel for testing."""
-        from custom_components.alexa_media.alarm_control_panel import (
+        from custom_components.alexa_media_secure.alarm_control_panel import (
             AlexaAlarmControlPanel,
         )
 
@@ -845,7 +849,7 @@ class TestAttributeErrorHandling:
         ):
             with patch.object(panel.coordinator, "async_request_refresh", AsyncMock()):
                 with patch(
-                    "custom_components.alexa_media.alarm_control_panel.sleep",
+                    "custom_components.alexa_media_secure.alarm_control_panel.sleep",
                     AsyncMock(),
                 ):
                     # Should NOT raise - the AttributeError should be caught

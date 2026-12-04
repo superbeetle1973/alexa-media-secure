@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from homeassistant.exceptions import HomeAssistantError
 import pytest
 
-from custom_components.alexa_media.const import DATA_ALEXAMEDIA
-from custom_components.alexa_media.number import (
+from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
+from custom_components.alexa_media_secure.number import (
     AlexaDisplayBrightness,
     AlexaNotificationVolume,
     async_setup_entry,
@@ -91,7 +91,7 @@ def number(mock_hass, mock_client):
 async def test_setup_creates_number_for_echo_with_volume(mock_hass, mock_account_dict):
     """Only the Echo that reported a volume gets a number."""
     with patch(
-        "custom_components.alexa_media.number.add_devices",
+        "custom_components.alexa_media_secure.number.add_devices",
         new_callable=AsyncMock,
         return_value=True,
     ) as mock_add_devices:
@@ -127,11 +127,11 @@ async def test_setup_returns_before_display_probe(
 
     with (
         patch(
-            "custom_components.alexa_media.number.can_probe_display",
+            "custom_components.alexa_media_secure.number.can_probe_display",
             side_effect=lambda candidate: candidate is device,
         ),
         patch(
-            "custom_components.alexa_media.number.async_get_display_state",
+            "custom_components.alexa_media_secure.number.async_get_display_state",
             side_effect=slow_display,
         ),
     ):
@@ -176,16 +176,17 @@ async def test_display_add_failure_recovers_within_number_setup(
 
     with (
         patch(
-            "custom_components.alexa_media.number.can_probe_display",
+            "custom_components.alexa_media_secure.number.can_probe_display",
             side_effect=lambda candidate: candidate is device,
         ),
         patch(
-            "custom_components.alexa_media.number.async_get_display_state",
+            "custom_components.alexa_media_secure.number.async_get_display_state",
             new_callable=AsyncMock,
             return_value=state,
         ),
         patch(
-            "custom_components.alexa_media.number.DISPLAY_REGISTRATION_RETRY_DELAY", 0
+            "custom_components.alexa_media_secure.number.DISPLAY_REGISTRATION_RETRY_DELAY",
+            0,
         ),
     ):
         assert await async_setup_entry(mock_hass, entry, add)
@@ -211,11 +212,11 @@ async def test_setup_retries_numbers_after_registration_failure(
 
     with (
         patch(
-            "custom_components.alexa_media.number.can_probe_display",
+            "custom_components.alexa_media_secure.number.can_probe_display",
             side_effect=lambda candidate: candidate is device,
         ),
         patch(
-            "custom_components.alexa_media.number.async_get_display_state",
+            "custom_components.alexa_media_secure.number.async_get_display_state",
             new_callable=AsyncMock,
             return_value=display_state,
         ),
@@ -254,11 +255,11 @@ async def test_setup_retry_cancels_previous_display_registration(
 
     with (
         patch(
-            "custom_components.alexa_media.number.can_probe_display",
+            "custom_components.alexa_media_secure.number.can_probe_display",
             side_effect=lambda candidate: candidate is device,
         ),
         patch(
-            "custom_components.alexa_media.number.async_get_display_state",
+            "custom_components.alexa_media_secure.number.async_get_display_state",
             side_effect=slow_display,
         ),
     ):
@@ -290,11 +291,11 @@ async def test_setup_skips_replaced_display_state(mock_hass, mock_account_dict):
 
     with (
         patch(
-            "custom_components.alexa_media.number.can_probe_display",
+            "custom_components.alexa_media_secure.number.can_probe_display",
             side_effect=lambda candidate: candidate in (device, unit),
         ),
         patch(
-            "custom_components.alexa_media.number.async_get_display_state",
+            "custom_components.alexa_media_secure.number.async_get_display_state",
             new_callable=AsyncMock,
             return_value=state,
         ),
@@ -333,7 +334,7 @@ def test_unavailable_without_volume(number, mock_account_dict):
 async def test_set_value_calls_api(number, mock_client, mock_account_dict):
     """Setting the value sends the device's details and updates the state."""
     with patch(
-        "custom_components.alexa_media.number.AlexaAPI.set_notification_volume",
+        "custom_components.alexa_media_secure.number.AlexaAPI.set_notification_volume",
         new_callable=AsyncMock,
         return_value=True,
     ) as mock_set:
@@ -351,7 +352,7 @@ async def test_set_value_failure_raises(number):
     """A failed set raises and keeps the old value."""
     with (
         patch(
-            "custom_components.alexa_media.number.AlexaAPI.set_notification_volume",
+            "custom_components.alexa_media_secure.number.AlexaAPI.set_notification_volume",
             new_callable=AsyncMock,
             return_value=False,
         ),
@@ -382,11 +383,11 @@ async def test_setup_survives_device_added_during_probe(
 
     with (
         patch(
-            "custom_components.alexa_media.number.can_probe_display",
+            "custom_components.alexa_media_secure.number.can_probe_display",
             side_effect=lambda candidate: candidate is device,
         ),
         patch(
-            "custom_components.alexa_media.number.async_get_display_state",
+            "custom_components.alexa_media_secure.number.async_get_display_state",
             side_effect=add_during_probe,
         ),
     ):

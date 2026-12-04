@@ -11,7 +11,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = REPO_ROOT / "pyproject.toml"
-MANIFEST = Path("custom_components/alexa_media/manifest.json")
+MANIFEST = Path("custom_components/alexa_media_secure/manifest.json")
 
 # python-semantic-release 10 ignores unknown keys without a warning, so a stale
 # name here silently stops the version from being written.

@@ -15,11 +15,11 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 import pytest
 
-from custom_components.alexa_media.sensor import AirQualitySensor
+from custom_components.alexa_media_secure.sensor import AirQualitySensor
 
 VOC = "Alexa.AirQuality.VolatileOrganicCompounds"
 KEY = "air_quality_volatile_organic_compounds"
-ROOT = Path(__file__).parents[1] / "custom_components" / "alexa_media"
+ROOT = Path(__file__).parents[1] / "custom_components" / "alexa_media_secure"
 
 
 def make_sensor(metric, unit=None, value=42):
@@ -39,13 +39,13 @@ def make_sensor(metric, unit=None, value=42):
         coordinator,
         "aqm-entity",
         "Office AQM",
-        ("alexa_media", "serial"),
+        ("alexa_media_secure", "serial"),
         metric,
         "5",
         unit,
     )
     sensor.platform = SimpleNamespace(
-        platform_name="alexa_media",
+        platform_name="alexa_media_secure",
         domain="sensor",
         platform_translations={},
         default_language_platform_translations={},
@@ -105,7 +105,7 @@ def test_other_aqm_metadata(metric, suffix, device_class, icon, unit):
     assert sensor.device_class == device_class
     assert sensor.icon == icon
     assert sensor.state_class == SensorStateClass.MEASUREMENT
-    assert sensor.device_info["identifiers"] == {("alexa_media", "serial")}
+    assert sensor.device_info["identifiers"] == {("alexa_media_secure", "serial")}
 
 
 def test_voc_source_name():
@@ -127,7 +127,7 @@ async def test_existing_registry_identity(tmp_path):
         sensor = make_sensor(VOC)
         entry = registry.async_get_or_create(
             "sensor",
-            "alexa_media",
+            "alexa_media_secure",
             sensor.unique_id,
             suggested_object_id="office_volatile_organic_compounds",
             original_name="Volatile organic compounds",
@@ -136,7 +136,7 @@ async def test_existing_registry_identity(tmp_path):
         registry.async_update_entity(entry.entity_id, name="My VOC", icon="mdi:leaf")
         refreshed = registry.async_get_or_create(
             "sensor",
-            "alexa_media",
+            "alexa_media_secure",
             sensor.unique_id,
             original_name="Volatile organic compounds index",
             original_device_class=sensor.device_class,

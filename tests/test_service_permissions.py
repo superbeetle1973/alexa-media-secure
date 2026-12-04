@@ -8,8 +8,8 @@ from homeassistant.core import Context
 from homeassistant.exceptions import Unauthorized, UnknownUser
 import pytest
 
-from custom_components.alexa_media.const import DATA_ALEXAMEDIA, DOMAIN
-from custom_components.alexa_media.services import AlexaMediaServices
+from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA, DOMAIN
+from custom_components.alexa_media_secure.services import AlexaMediaServices
 
 ENTITY_ID = "media_player.kitchen_echo"
 EMAIL = "test@example.com"
@@ -90,9 +90,9 @@ async def test_service_entity_permissions(
             "async_get_user",
             return_value=None if caller == "unknown" else user,
         ) as get_user,
-        patch("custom_components.alexa_media.services.er.async_get") as registry,
+        patch("custom_components.alexa_media_secure.services.er.async_get") as registry,
         patch(
-            "custom_components.alexa_media.services.AlexaAPI", autospec=True
+            "custom_components.alexa_media_secure.services.AlexaAPI", autospec=True
         ) as amazon,
     ):
         registry.return_value.async_get.return_value = MagicMock(

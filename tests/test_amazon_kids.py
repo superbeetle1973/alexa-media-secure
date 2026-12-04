@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 
-from custom_components.alexa_media.amazon_kids import (
+from custom_components.alexa_media_secure.amazon_kids import (
     KIDS_SCAN_INTERVAL,
     AmazonKidsState,
 )
@@ -22,9 +22,9 @@ async def drain_refreshes(state):
 def kids(request):
     """Provide shared state with mocked API calls and timer registration."""
     with (
-        patch("custom_components.alexa_media.amazon_kids.AlexaAPI") as api,
+        patch("custom_components.alexa_media_secure.amazon_kids.AlexaAPI") as api,
         patch(
-            "custom_components.alexa_media.amazon_kids.async_track_time_interval"
+            "custom_components.alexa_media_secure.amazon_kids.async_track_time_interval"
         ) as timer,
     ):
         api.supports_child_profiles = AsyncMock(return_value=True)
@@ -311,8 +311,8 @@ async def test_switch_setup_does_not_wait_for_profiles(kids, tmp_path):
     """Home Assistant startup and switch setup finish during a blocked lookup."""
     from homeassistant.core import HomeAssistant
 
-    from custom_components.alexa_media.const import DATA_ALEXAMEDIA
-    from custom_components.alexa_media.switch import async_setup_platform
+    from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
+    from custom_components.alexa_media_secure.switch import async_setup_platform
 
     state, api, _ = kids
     hass = HomeAssistant(str(tmp_path))
@@ -490,8 +490,8 @@ async def test_select_setup_skips_marketplace_without_dashboard(kids, tmp_path):
     """Without a parent dashboard the select platform adds no entities."""
     from homeassistant.core import HomeAssistant
 
-    from custom_components.alexa_media.const import DATA_ALEXAMEDIA
-    from custom_components.alexa_media.select import async_setup_platform
+    from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
+    from custom_components.alexa_media_secure.select import async_setup_platform
 
     state, api, _ = kids
     api.supports_child_profiles.return_value = False
@@ -511,7 +511,7 @@ async def test_select_setup_skips_marketplace_without_dashboard(kids, tmp_path):
     hass.data[DATA_ALEXAMEDIA] = {"accounts": {"test@example.com": account}}
     try:
         with patch(
-            "custom_components.alexa_media.select.add_devices",
+            "custom_components.alexa_media_secure.select.add_devices",
             new_callable=AsyncMock,
             return_value=True,
         ) as add:
@@ -535,8 +535,8 @@ async def test_select_setup_reports_and_retries_failed_add(kids, tmp_path):
     """A failed add fails setup, is retried and lists each select only once."""
     from homeassistant.core import HomeAssistant
 
-    from custom_components.alexa_media.const import DATA_ALEXAMEDIA
-    from custom_components.alexa_media.select import async_setup_platform
+    from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
+    from custom_components.alexa_media_secure.select import async_setup_platform
 
     state, _, _ = kids
     hass = HomeAssistant(str(tmp_path))
@@ -557,7 +557,7 @@ async def test_select_setup_reports_and_retries_failed_add(kids, tmp_path):
     assert state.dashboard_available is True
     try:
         with patch(
-            "custom_components.alexa_media.select.add_devices",
+            "custom_components.alexa_media_secure.select.add_devices",
             new_callable=AsyncMock,
             side_effect=[False, True],
         ) as add:

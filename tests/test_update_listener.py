@@ -1,4 +1,4 @@
-"""Tests for the config entry update listener in custom_components.alexa_media."""
+"""Tests for the config entry update listener in custom_components.alexa_media_secure."""
 
 import asyncio
 from datetime import datetime, timedelta
@@ -15,14 +15,14 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-import custom_components.alexa_media as alexa_media
-from custom_components.alexa_media.const import (
+import custom_components.alexa_media_secure as alexa_media_secure
+from custom_components.alexa_media_secure.const import (
     CONF_EXTENDED_ENTITY_DISCOVERY,
     CONF_QUEUE_DELAY,
     DATA_ALEXAMEDIA,
     DOMAIN,
 )
-from custom_components.alexa_media.services import AlexaMediaServices
+from custom_components.alexa_media_secure.services import AlexaMediaServices
 
 SETUP_RETRIES = 3
 
@@ -81,12 +81,12 @@ def fake_login():
     FakeAlexaLogin.login_timeout = False
     FakeAlexaLogin.instances = {}
     with (
-        patch("custom_components.alexa_media.AlexaLogin", FakeAlexaLogin),
-        patch("custom_components.alexa_media.LOGIN_MAX_WAIT_S", 0.01),
+        patch("custom_components.alexa_media_secure.AlexaLogin", FakeAlexaLogin),
+        patch("custom_components.alexa_media_secure.LOGIN_MAX_WAIT_S", 0.01),
         # setup_alexa fetches devices from Amazon and forwards the platforms;
         # it plays no part in the update listener's lifecycle.
         patch(
-            "custom_components.alexa_media.setup_alexa",
+            "custom_components.alexa_media_secure.setup_alexa",
             AsyncMock(return_value=True),
         ),
     ):
@@ -96,13 +96,14 @@ def fake_login():
 @pytest.fixture
 def listener_spy():
     """Count calls to the real update listener."""
-    spy = AsyncMock(side_effect=alexa_media.update_listener)
-    with patch("custom_components.alexa_media.update_listener", spy):
+    spy = AsyncMock(side_effect=alexa_media_secure.update_listener)
+    with patch("custom_components.alexa_media_secure.update_listener", spy):
         yield spy
 
 
 def _config_entry(email: str = "test@example.com") -> MockConfigEntry:
     return MockConfigEntry(
+        version=2,
         domain=DOMAIN,
         data={
             CONF_EMAIL: email,
@@ -197,7 +198,7 @@ async def test_failed_login_check_then_reload_registers_one_update_listener(
 
     # A failed login check starts a reauth flow; only its False result matters.
     with patch(
-        "custom_components.alexa_media.test_login_status",
+        "custom_components.alexa_media_secure.test_login_status",
         AsyncMock(return_value=False),
     ):
         assert not await hass.config_entries.async_setup(entry.entry_id)
@@ -238,7 +239,7 @@ async def test_failed_login_check_keeps_login_when_close_fails(
         return False
 
     with patch(
-        "custom_components.alexa_media.test_login_status",
+        "custom_components.alexa_media_secure.test_login_status",
         AsyncMock(side_effect=fail_check),
     ):
         assert not await hass.config_entries.async_setup(entry.entry_id)
@@ -306,7 +307,7 @@ async def test_options_saved_after_failed_setup_are_loaded_on_reload(hass, fake_
     entry = _config_entry()
     entry.add_to_hass(hass)
     with patch(
-        "custom_components.alexa_media.test_login_status",
+        "custom_components.alexa_media_secure.test_login_status",
         AsyncMock(return_value=False),
     ):
         assert not await hass.config_entries.async_setup(entry.entry_id)
@@ -343,13 +344,13 @@ async def test_force_logout_defers_only_accounts_still_in_setup(hass, fake_login
     fake_login.hang_login = True
     fake_login.login_gate = None
     with (
-        patch("custom_components.alexa_media.LOGIN_MAX_WAIT_S", 5),
+        patch("custom_components.alexa_media_secure.LOGIN_MAX_WAIT_S", 5),
         patch(
-            "custom_components.alexa_media.calculate_uuid",
+            "custom_components.alexa_media_secure.calculate_uuid",
             AsyncMock(return_value={"uuid": "test-uuid", "index": 1}),
         ),
         patch(
-            "custom_components.alexa_media.setup_alexa",
+            "custom_components.alexa_media_secure.setup_alexa",
             AsyncMock(return_value=True),
         ),
     ):
@@ -389,17 +390,17 @@ async def test_deferred_relogin_runs_after_a_failed_setup_attempt(hass, fake_log
     fake_login.login_gate = None
     fake_login.login_timeout = True
     with (
-        patch("custom_components.alexa_media.LOGIN_MAX_WAIT_S", 5),
+        patch("custom_components.alexa_media_secure.LOGIN_MAX_WAIT_S", 5),
         patch(
-            "custom_components.alexa_media.calculate_uuid",
+            "custom_components.alexa_media_secure.calculate_uuid",
             AsyncMock(return_value={"uuid": "test-uuid", "index": 0}),
         ),
         patch(
-            "custom_components.alexa_media.test_login_status",
+            "custom_components.alexa_media_secure.test_login_status",
             AsyncMock(return_value=True),
         ),
         patch(
-            "custom_components.alexa_media.setup_alexa",
+            "custom_components.alexa_media_secure.setup_alexa",
             AsyncMock(return_value=True),
         ),
     ):
@@ -435,7 +436,7 @@ async def test_not_loaded_state_clears_retained_relogin_state(hass, fake_login):
     fake_login.hang_login = True
     fake_login.login_gate = None
     fake_login.login_timeout = True
-    with patch("custom_components.alexa_media.LOGIN_MAX_WAIT_S", 5):
+    with patch("custom_components.alexa_media_secure.LOGIN_MAX_WAIT_S", 5):
         fake_login.login_started = asyncio.Event()
         setup_task = hass.async_create_task(
             hass.config_entries.async_setup(entry.entry_id)
@@ -477,8 +478,12 @@ async def test_force_logout_defers_before_setup_uuid_lookup_finishes(hass, fake_
         await uuid_release.wait()
         return {"uuid": "test-uuid", "index": 0}
 
-    with patch("custom_components.alexa_media.calculate_uuid", side_effect=slow_uuid):
-        retry_task = hass.async_create_task(alexa_media.async_setup_entry(hass, entry))
+    with patch(
+        "custom_components.alexa_media_secure.calculate_uuid", side_effect=slow_uuid
+    ):
+        retry_task = hass.async_create_task(
+            alexa_media_secure.async_setup_entry(hass, entry)
+        )
         await asyncio.wait_for(uuid_started.wait(), timeout=1)
         assert account["login_in_progress"] is True
 
@@ -512,9 +517,11 @@ async def test_relogin_rechecks_login_in_progress_after_uuid_lookup(hass, fake_l
         await uuid_release.wait()
         return {"uuid": "test-uuid", "index": 0}
 
-    with patch("custom_components.alexa_media.calculate_uuid", side_effect=slow_uuid):
+    with patch(
+        "custom_components.alexa_media_secure.calculate_uuid", side_effect=slow_uuid
+    ):
         hass.bus.async_fire(
-            "alexa_media_relogin_required",
+            "alexa_media_secure_relogin_required",
             {"email": hide_email(entry.data[CONF_EMAIL])},
         )
         await asyncio.wait_for(uuid_started.wait(), timeout=1)
@@ -548,15 +555,15 @@ async def test_relogin_owns_login_while_resetting(hass, fake_login):
     login.reset.side_effect = slow_reset
     event_data = {"email": hide_email(entry.data[CONF_EMAIL])}
     with patch(
-        "custom_components.alexa_media.test_login_status",
+        "custom_components.alexa_media_secure.test_login_status",
         AsyncMock(return_value=False),
     ):
-        hass.bus.async_fire("alexa_media_relogin_required", event_data)
+        hass.bus.async_fire("alexa_media_secure_relogin_required", event_data)
         await asyncio.wait_for(reset_started.wait(), timeout=1)
         assert account["login_in_progress"] is True
 
         # A second request while reset() is suspended must not overlap it.
-        hass.bus.async_fire("alexa_media_relogin_required", event_data)
+        hass.bus.async_fire("alexa_media_secure_relogin_required", event_data)
         await _wait_until(lambda: account.get("relogin_pending"))
         assert login.reset.await_count == 1
 
@@ -584,10 +591,10 @@ async def test_setup_not_ready_when_relogin_keeps_login(hass, fake_login):
         return None
 
     with (
-        patch("custom_components.alexa_media.asyncio.sleep", no_wait),
-        pytest.raises(alexa_media.ConfigEntryNotReady),
+        patch("custom_components.alexa_media_secure.asyncio.sleep", no_wait),
+        pytest.raises(alexa_media_secure.ConfigEntryNotReady),
     ):
-        await alexa_media.async_setup_entry(hass, entry)
+        await alexa_media_secure.async_setup_entry(hass, entry)
 
     # The active relogin's ownership is left untouched.
     assert account["login_in_progress"] is True
@@ -611,10 +618,10 @@ async def test_setup_attempt_clears_display_probe_failure(hass):
         return None
 
     with (
-        patch("custom_components.alexa_media.asyncio.sleep", no_wait),
-        pytest.raises(alexa_media.ConfigEntryNotReady),
+        patch("custom_components.alexa_media_secure.asyncio.sleep", no_wait),
+        pytest.raises(alexa_media_secure.ConfigEntryNotReady),
     ):
-        await alexa_media.async_setup_entry(hass, entry)
+        await alexa_media_secure.async_setup_entry(hass, entry)
 
     assert "display_probe_failed" not in account
 
@@ -624,7 +631,7 @@ def test_clear_display_relogin_marker():
     hass = MagicMock()
     hass.data = {DATA_ALEXAMEDIA: {"display_relogin_reported": {"test@example.com"}}}
 
-    alexa_media._clear_display_relogin_marker(hass, "test@example.com")
+    alexa_media_secure._clear_display_relogin_marker(hass, "test@example.com")
 
     assert (
         "test@example.com" not in hass.data[DATA_ALEXAMEDIA]["display_relogin_reported"]
@@ -653,13 +660,13 @@ async def test_remove_retires_failed_entry_runtime_account():
         seen["detached"] = "a@example.com" not in accounts
 
     login.close.side_effect = record_detached
-    await alexa_media._retire_runtime_account(hass, "a@example.com", entry)
+    await alexa_media_secure._retire_runtime_account(hass, "a@example.com", entry)
     assert seen["detached"] is True
     assert "a@example.com" not in accounts
     login.close.assert_awaited_once()
 
     # A record owned by a different entry is preserved.
-    await alexa_media._retire_runtime_account(hass, "b@example.com", entry)
+    await alexa_media_secure._retire_runtime_account(hass, "b@example.com", entry)
     assert "b@example.com" in accounts
     login.close.assert_awaited_once()
 
@@ -680,11 +687,13 @@ async def test_relogin_skips_status_check_when_entry_unloads(hass, fake_login):
 
     login.reset.side_effect = unload_during_reset
     with (
-        patch("custom_components.alexa_media.test_login_status", AsyncMock()) as status,
-        patch("custom_components.alexa_media.setup_alexa", AsyncMock()) as setup,
+        patch(
+            "custom_components.alexa_media_secure.test_login_status", AsyncMock()
+        ) as status,
+        patch("custom_components.alexa_media_secure.setup_alexa", AsyncMock()) as setup,
     ):
         hass.bus.async_fire(
-            "alexa_media_relogin_required",
+            "alexa_media_secure_relogin_required",
             {"email": hide_email(entry.data[CONF_EMAIL])},
         )
         await hass.async_block_till_done()
@@ -702,7 +711,9 @@ def test_state_cleanup_registration_is_optional():
         """Stand-in for a config entry without the newer API."""
 
     assert (
-        alexa_media._async_on_state_change_if_supported(OldConfigEntry(), lambda: None)
+        alexa_media_secure._async_on_state_change_if_supported(
+            OldConfigEntry(), lambda: None
+        )
         is None
     )
 
@@ -731,10 +742,14 @@ async def test_deferred_request_survives_first_phase_failure(hass, fake_login):
             raise RuntimeError("uuid failed")
         return {"uuid": "test-uuid", "index": 0}
 
-    with patch("custom_components.alexa_media.calculate_uuid", side_effect=flaky_uuid):
+    with patch(
+        "custom_components.alexa_media_secure.calculate_uuid", side_effect=flaky_uuid
+    ):
         # Focused retry-phase unit test: call the setup function directly
         # instead of driving HA's state machine through a second setup.
-        retry_task = hass.async_create_task(alexa_media.async_setup_entry(hass, entry))
+        retry_task = hass.async_create_task(
+            alexa_media_secure.async_setup_entry(hass, entry)
+        )
         await asyncio.wait_for(uuid_started.wait(), timeout=1)
         assert account["login_in_progress"] is True
 

@@ -24,16 +24,16 @@ from pytest_homeassistant_custom_component.common import (
     async_capture_events,
 )
 
-from custom_components.alexa_media.const import (
+from custom_components.alexa_media_secure.const import (
     CONF_QUEUE_DELAY,
     DATA_ALEXAMEDIA,
     DOMAIN,
     SERVICE_GET_HISTORY_RECORDS,
     SERVICE_REPEAT_LAST_MESSAGE,
 )
-from custom_components.alexa_media.media_player import AlexaClient
-from custom_components.alexa_media.notify import AlexaNotificationService
-from custom_components.alexa_media.services import AlexaMediaServices
+from custom_components.alexa_media_secure.media_player import AlexaClient
+from custom_components.alexa_media_secure.notify import AlexaNotificationService
+from custom_components.alexa_media_secure.services import AlexaMediaServices
 
 EMAIL = "test@example.com"
 
@@ -70,7 +70,10 @@ class TestRepeatLastMessage:
         login = MagicMock(email=EMAIL, url="amazon.com")
         login.session.closed = False
         config_entry = MockConfigEntry(
-            domain=DOMAIN, data={"email": EMAIL}, state=ConfigEntryState.LOADED
+            version=2,
+            domain=DOMAIN,
+            data={"email": EMAIL},
+            state=ConfigEntryState.LOADED,
         )
         config_entry.add_to_hass(hass)
         account = {
@@ -329,7 +332,7 @@ class TestRepeatLastMessage:
         (kitchen,) = await self._setup(hass, "Kitchen")
         await self._notify(hass, "Dinner is ready", ["media_player.kitchen"])
         kitchen.alexa_api.send_tts.side_effect = AlexapyLoginError
-        events = async_capture_events(hass, "alexa_media_relogin_required")
+        events = async_capture_events(hass, "alexa_media_secure_relogin_required")
 
         with pytest.raises(HomeAssistantError):
             await self._repeat(hass, "media_player.kitchen")
@@ -373,7 +376,7 @@ class TestRepeatLastMessage:
         (kitchen,) = await self._setup(hass, "Kitchen")
         await self._notify(hass, "Dinner is ready", ["media_player.kitchen"])
         started, release = asyncio.Event(), asyncio.Event()
-        events = async_capture_events(hass, "alexa_media_relogin_required")
+        events = async_capture_events(hass, "alexa_media_secure_relogin_required")
 
         async def send(*args, **kwargs):
             started.set()
@@ -429,7 +432,7 @@ class TestRepeatLastMessage:
         }
 
         with patch(
-            "custom_components.alexa_media.services.AlexaAPI", autospec=True
+            "custom_components.alexa_media_secure.services.AlexaAPI", autospec=True
         ) as amazon:
             amazon.get_customer_history_records.return_value = [record]
             await hass.services.async_call(

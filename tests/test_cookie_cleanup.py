@@ -15,7 +15,9 @@ import pytest
 @pytest.fixture
 def removal_context(tmp_path):
     """Load the removal hook in isolation from unrelated HA startup imports."""
-    source = Path(__file__).parents[1] / "custom_components/alexa_media/__init__.py"
+    source = (
+        Path(__file__).parents[1] / "custom_components/alexa_media_secure/__init__.py"
+    )
     tree = ast.parse(source.read_text(encoding="utf-8"))
     hooks = {
         node.name: node
@@ -25,7 +27,8 @@ def removal_context(tmp_path):
     namespace = {
         "AlexaLogin": Mock(return_value=SimpleNamespace(delete_cookiefile=AsyncMock())),
         "hide_email": hide_email,
-        "DOMAIN": "alexa_media",
+        "DOMAIN": "alexa_media_secure",
+        "CONF_SECURE": "secure_enrollment",
         "_LOGGER": logging.getLogger("cookie_removal_test"),
         "os": os,
         "alexapy_delete_cookie": delete_cookie,
@@ -50,7 +53,7 @@ def removal_context(tmp_path):
         config=SimpleNamespace(path=lambda path: str(tmp_path / path))
     )
     entry = SimpleNamespace(data={"email": "test@example.com"})
-    cookie = tmp_path / ".storage/alexa_media.test@example.com.cookies"
+    cookie = tmp_path / ".storage/alexa_media_secure.test@example.com.cookies"
     cookie.parent.mkdir()
     cookie.write_text('{"format": "alexapy.cookies", "version": 1, "cookies": []}')
     return namespace, hass, entry, cookie
@@ -89,7 +92,9 @@ async def test_remove_failure_reports_current_path(removal_context, caplog, rais
     assert "Cookiefile %s deleted." not in [record.msg for record in caplog.records]
     assert any(record.levelno == logging.ERROR for record in caplog.records)
     assert "Manually delete cookiefile" in caplog.text
-    assert f"alexa_media.{hide_email(entry.data['email'])}.cookies" in caplog.text
+    assert (
+        f"alexa_media_secure.{hide_email(entry.data['email'])}.cookies" in caplog.text
+    )
     assert all(
         entry.data["email"] not in record.getMessage()
         for record in caplog.records
@@ -137,13 +142,13 @@ async def test_alexapy_deletes_current_cookie_file(tmp_path):
 async def test_remove_leaves_other_entry_display_state(removal_context):
     """Removing one entry must not stop another entry's display recovery."""
     namespace, hass, entry, cookie = removal_context
-    namespace["DATA_ALEXAMEDIA"] = "alexa_media"
+    namespace["DATA_ALEXAMEDIA"] = "alexa_media_secure"
     entry.entry_id = "entry"
     other = SimpleNamespace(entry_id="other")
     display_state = Mock()
     unsub = Mock()
     hass.data = {
-        "alexa_media": {
+        "alexa_media_secure": {
             "accounts": {
                 "test@example.com": {
                     "config_entry": other,
@@ -161,14 +166,17 @@ async def test_remove_leaves_other_entry_display_state(removal_context):
 
     display_state.async_stop.assert_not_called()
     unsub.assert_not_called()
-    assert "test@example.com" in hass.data["alexa_media"]["display_relogin_reported"]
+    assert (
+        "test@example.com"
+        in hass.data["alexa_media_secure"]["display_relogin_reported"]
+    )
 
 
 @pytest.mark.asyncio
 async def test_remove_clears_display_recovery_state(removal_context):
     """Removing an entry stops display polling and drops its recovery state."""
     namespace, hass, entry, cookie = removal_context
-    namespace["DATA_ALEXAMEDIA"] = "alexa_media"
+    namespace["DATA_ALEXAMEDIA"] = "alexa_media_secure"
     entry.entry_id = "entry"
     display_state = Mock()
     probe = Mock()
@@ -177,7 +185,7 @@ async def test_remove_clears_display_recovery_state(removal_context):
     setup_task.done.return_value = False
     unsub = Mock()
     hass.data = {
-        "alexa_media": {
+        "alexa_media_secure": {
             "accounts": {
                 "test@example.com": {
                     "config_entry": entry,
@@ -201,7 +209,7 @@ async def test_remove_clears_display_recovery_state(removal_context):
     probe.cancel.assert_called_once()
     setup_task.cancel.assert_called_once()
     unsub.assert_called_once()
-    integration_data = hass.data["alexa_media"]
+    integration_data = hass.data["alexa_media_secure"]
     assert "entry" not in integration_data["display_entry_states"]
     assert "entry" not in integration_data["display_reload_budget"]
     assert "test@example.com" not in integration_data["display_relogin_reported"]

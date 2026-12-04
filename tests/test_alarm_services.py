@@ -13,8 +13,8 @@ from homeassistant.util import dt as dt_util
 import pytest
 import voluptuous as vol
 
-from custom_components.alexa_media.const import DATA_ALEXAMEDIA
-from custom_components.alexa_media.services import (
+from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
+from custom_components.alexa_media_secure.services import (
     CREATE_ALARM_SCHEMA,
     AlexaMediaServices,
     next_alarm_time,
@@ -42,7 +42,9 @@ ALARM = {
 
 @pytest.fixture(autouse=True)
 def frozen_now():
-    with patch("custom_components.alexa_media.services.dt_util.now", return_value=NOW):
+    with patch(
+        "custom_components.alexa_media_secure.services.dt_util.now", return_value=NOW
+    ):
         yield
 
 
@@ -97,7 +99,7 @@ async def test_skip_next_alarm_registered(alarm_id):
     }
     handler, schema = registered["skip_next_alarm"]
     with (
-        patch("custom_components.alexa_media.services.er.async_get") as registry,
+        patch("custom_components.alexa_media_secure.services.er.async_get") as registry,
         patch.object(
             AlexaAPI,
             "devices",
@@ -108,7 +110,7 @@ async def test_skip_next_alarm_registered(alarm_id):
         ) as skip,
     ):
         registry.return_value.async_get.return_value = MagicMock(
-            platform="alexa_media", unique_id=SERIAL
+            platform="alexa_media_secure", unique_id=SERIAL
         )
         assert await handler(
             MagicMock(context=Context(), data=schema(call(alarm_id=alarm_id).data))
@@ -354,7 +356,7 @@ async def test_create_alarm_uses_echo_time_zone():
     # 07:00 for HA, but already 16:00 on the Echo
     with (
         patch(
-            "custom_components.alexa_media.services.dt_util.now",
+            "custom_components.alexa_media_secure.services.dt_util.now",
             side_effect=lambda tz=None: (
                 NOW + datetime.timedelta(hours=9) if tz is tokyo else NOW
             ),
@@ -391,7 +393,7 @@ async def test_alarm_login_error(logged_in):
             AlexaAPI, "disable_alarm", autospec=True, side_effect=AlexapyLoginError
         ),
         patch(
-            "custom_components.alexa_media.services.report_relogin_required"
+            "custom_components.alexa_media_secure.services.report_relogin_required"
         ) as relogin,
         pytest.raises(HomeAssistantError),
     ):
@@ -441,7 +443,7 @@ async def test_unknown_device():
 @pytest.mark.parametrize("preset", ["today", "tomorrow"])
 def test_date_presets_require_echo_timezone(preset):
     """Do not substitute HA's timezone when Echo timezone is unknown."""
-    from custom_components.alexa_media.services import resolve_alarm_schedule
+    from custom_components.alexa_media_secure.services import resolve_alarm_schedule
 
     with pytest.raises(ServiceValidationError, match="Echo's timezone is unavailable"):
         resolve_alarm_schedule(datetime.time(8, 0), [preset], None)
@@ -521,7 +523,9 @@ def test_alarm_schedule_rejects_mixed_presets(days):
 )
 def test_one_off_alarm_rejects_dst_gap_fold(now, alarm_time, days, message):
     zone = dt_util.get_time_zone("Europe/London")
-    with patch("custom_components.alexa_media.services.dt_util.now", return_value=now):
+    with patch(
+        "custom_components.alexa_media_secure.services.dt_util.now", return_value=now
+    ):
         with pytest.raises(ServiceValidationError, match=message):
             resolve_alarm_schedule(alarm_time, days, zone)
 
@@ -697,7 +701,7 @@ def test_next_alarm_time_rejects_dst_transition_gap_and_fold():
     ]:
         with (
             patch(
-                "custom_components.alexa_media.services.dt_util.now",
+                "custom_components.alexa_media_secure.services.dt_util.now",
                 return_value=now,
             ),
             pytest.raises(ServiceValidationError, match=error),
@@ -737,7 +741,9 @@ def test_next_alarm_time_rejects_dst_transition_gap_and_fold():
 def test_recurring_alarms_skip_initial_dst_gap_or_fold(now, days, expected, recurrence):
     """Keep the repeat rule while skipping an invalid first local occurrence."""
     zone = dt_util.get_time_zone("Europe/London")
-    with patch("custom_components.alexa_media.services.dt_util.now", return_value=now):
+    with patch(
+        "custom_components.alexa_media_secure.services.dt_util.now", return_value=now
+    ):
         assert resolve_alarm_schedule(datetime.time(1, 30), days, zone) == (
             expected,
             recurrence,
@@ -762,7 +768,10 @@ async def test_create_recurring_alarm_across_dst_transition(now, days, expected)
             "_resolve_alarm_device",
             return_value=(login, SERIAL, DEVICE_TYPE, zone),
         ),
-        patch("custom_components.alexa_media.services.dt_util.now", return_value=now),
+        patch(
+            "custom_components.alexa_media_secure.services.dt_util.now",
+            return_value=now,
+        ),
         patch.object(
             AlexaAPI, "create_alarm", autospec=True, return_value=True
         ) as create,

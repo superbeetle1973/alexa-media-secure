@@ -10,14 +10,14 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
 import pytest
 
-from custom_components.alexa_media.button import (
+from custom_components.alexa_media_secure.button import (
     AlexaRoutineButton,
     async_setup_platform,
 )
-from custom_components.alexa_media.const import DATA_ALEXAMEDIA
+from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
 
 EMAIL = "test@example.com"  # noqa: S105
-BUTTON = "custom_components.alexa_media.button"
+BUTTON = "custom_components.alexa_media_secure.button"
 SHADOWING_ROUTINES = [
     {"automationId": "amzn1.alexa.automation.4", "name": "GOOD MORNING"},
     {
@@ -143,7 +143,9 @@ async def test_setup_creates_button_per_enabled_routine(
     button = buttons["amzn1.alexa.automation.1"]
     assert button.unique_id == "test-entry_routine_amzn1.alexa.automation.1"
     assert button.name == "Good morning"
-    assert button.device_info["identifiers"] == {("alexa_media", "account_test-entry")}
+    assert button.device_info["identifiers"] == {
+        ("alexa_media_secure", "account_test-entry")
+    }
     assert button.entity_category is EntityCategory.CONFIG
     assert mock_add_devices.call_args_list[0].args[1] == [button]
     assert mock_add_devices.call_args_list[1].args[1] == []

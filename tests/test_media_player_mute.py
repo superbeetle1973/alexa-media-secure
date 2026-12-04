@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from homeassistant.components.media_player import MediaPlayerEntity
 import pytest
 
-from custom_components.alexa_media.const import DATA_ALEXAMEDIA
-from custom_components.alexa_media.media_player import AlexaClient
+from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
+from custom_components.alexa_media_secure.media_player import AlexaClient
 
 
 def _make_client(*, volume_level: float | None = 0.35, with_hass: bool = False):
@@ -44,7 +44,7 @@ async def test_unmute_without_saved_volume_uses_default_level(caplog):
     with (
         caplog.at_level(logging.WARNING),
         patch(
-            "custom_components.alexa_media.media_player.is_http2_enabled",
+            "custom_components.alexa_media_secure.media_player.is_http2_enabled",
             return_value=False,
         ),
     ):
@@ -63,7 +63,7 @@ async def test_unmute_without_saved_volume_schedules_default_when_hass_set(caplo
     with (
         caplog.at_level(logging.WARNING),
         patch(
-            "custom_components.alexa_media.media_player.is_http2_enabled",
+            "custom_components.alexa_media_secure.media_player.is_http2_enabled",
             return_value=True,
         ),
     ):
@@ -79,7 +79,7 @@ async def test_mute_then_unmute_restores_saved_fractional_volume():
     client = _make_client(volume_level=0.35)
 
     with patch(
-        "custom_components.alexa_media.media_player.is_http2_enabled",
+        "custom_components.alexa_media_secure.media_player.is_http2_enabled",
         return_value=True,
     ):
         await client.async_mute_volume(True)

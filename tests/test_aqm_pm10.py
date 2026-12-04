@@ -1,3 +1,5 @@
+from homeassistant.const import UnitOfDensity
+
 """Regression coverage for text-discovered AQM PM10 metrics."""
 
 from copy import deepcopy
@@ -6,8 +8,8 @@ from unittest.mock import MagicMock
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 import pytest
 
-from custom_components.alexa_media.alexa_entity import parse_alexa_entities
-from custom_components.alexa_media.sensor import create_air_quality_sensors
+from custom_components.alexa_media_secure.alexa_entity import parse_alexa_entities
+from custom_components.alexa_media_secure.sensor import create_air_quality_sensors
 
 UNIT = "Alexa.Unit.Density.MicroGramsPerCubicMeter"
 LEGACY = {
@@ -87,12 +89,14 @@ async def test_pm10_discovery_and_state(appliance, instance):
     sensors = await create_air_quality_sensors(account, [details])
     pm10 = next(s for s in sensors if s.device_class == SensorDeviceClass.PM10)
     assert pm10.native_value == 12.5
-    assert pm10.native_unit_of_measurement == "\u00b5g/m\u00b3"
+    assert pm10.native_unit_of_measurement == UnitOfDensity.MICROGRAMS_PER_CUBIC_METER
     assert pm10.state_class == SensorStateClass.MEASUREMENT
     assert pm10.name == "PM10"
     assert pm10.unique_id == "aqm-entity_pm10"
     for sensor in sensors:
-        assert sensor.device_info["identifiers"] == {("alexa_media", "aqm-serial")}
+        assert sensor.device_info["identifiers"] == {
+            ("alexa_media_secure", "aqm-serial")
+        }
     for metric, suffix in LEGACY.items():
         sensor = next(
             s for s in sensors if s._sensor_type == f"Alexa.AirQuality.{metric}"

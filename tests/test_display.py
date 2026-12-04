@@ -8,8 +8,8 @@ from alexapy import AlexaAPI, AlexapyLoginError, hide_serial
 from homeassistant.exceptions import HomeAssistantError
 import pytest
 
-from custom_components.alexa_media.const import DATA_ALEXAMEDIA
-from custom_components.alexa_media.display import (
+from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
+from custom_components.alexa_media_secure.display import (
     DISPLAY_FAILURE_LIMIT,
     DISPLAY_PROBE_ATTEMPTS,
     DISPLAY_PROBE_CONCURRENCY,
@@ -163,7 +163,7 @@ async def test_probe_display_settings_keeps_supported_values():
         )
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         side_effect=_get,
     ):
         supported, failed = await async_probe_display_settings(
@@ -190,7 +190,7 @@ async def test_probe_display_settings_skips_unsupported_and_errors():
         return 400, None
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         side_effect=_get,
     ):
         supported, failed = await async_probe_display_settings(
@@ -211,7 +211,7 @@ async def test_probe_display_settings_flags_temporary_http_failure():
         return 200, "ON"
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         side_effect=_get,
     ):
         supported, failed = await async_probe_display_settings(
@@ -245,10 +245,12 @@ async def test_probe_display_settings_retries_transport_errors():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             side_effect=_get,
         ),
-        patch("custom_components.alexa_media.display.DISPLAY_PROBE_RETRY_DELAY", 0),
+        patch(
+            "custom_components.alexa_media_secure.display.DISPLAY_PROBE_RETRY_DELAY", 0
+        ),
     ):
         supported, failed = await async_probe_display_settings(
             MagicMock(), MagicMock(), _device()
@@ -283,10 +285,12 @@ async def test_probe_display_settings_retries_429():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             side_effect=_get,
         ),
-        patch("custom_components.alexa_media.display.DISPLAY_PROBE_RETRY_DELAY", 0),
+        patch(
+            "custom_components.alexa_media_secure.display.DISPLAY_PROBE_RETRY_DELAY", 0
+        ),
     ):
         supported, failed = await async_probe_display_settings(
             MagicMock(), MagicMock(), _device()
@@ -327,12 +331,14 @@ async def test_probe_retries_ambiguous_throttled_400():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             side_effect=_get,
         ),
-        patch("custom_components.alexa_media.display.DISPLAY_PROBE_RETRY_DELAY", 0),
         patch(
-            "custom_components.alexa_media.display.DISPLAY_THROTTLE_WATCH_INTERVAL",
+            "custom_components.alexa_media_secure.display.DISPLAY_PROBE_RETRY_DELAY", 0
+        ),
+        patch(
+            "custom_components.alexa_media_secure.display.DISPLAY_THROTTLE_WATCH_INTERVAL",
             0.001,
         ),
     ):
@@ -353,7 +359,7 @@ async def test_probe_retries_ambiguous_throttled_400():
 async def test_probe_display_settings_without_account_id():
     """A device without an account id is never probed."""
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         new_callable=AsyncMock,
     ) as getter:
         supported, failed = await async_probe_display_settings(
@@ -383,7 +389,7 @@ async def test_display_state_refresh_and_notify():
         )
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         side_effect=_get,
     ):
         await state.async_refresh()
@@ -412,7 +418,7 @@ async def test_display_state_refresh_only_polls_supported_settings():
         return 200, 50
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         side_effect=_get,
     ):
         await state.async_refresh()
@@ -454,7 +460,7 @@ async def test_display_refresh_preserves_values_on_transient_failures():
         return 200, None
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         side_effect=_transient,
     ):
         await state.async_refresh()
@@ -478,7 +484,7 @@ async def test_display_refresh_preserves_values_on_transient_failures():
         )
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         side_effect=_recovered,
     ):
         await state.async_refresh()
@@ -500,7 +506,7 @@ async def test_display_state_drops_setting_after_failures():
     state = _state()
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         new_callable=AsyncMock,
         return_value=(400, None),
     ):
@@ -524,7 +530,7 @@ async def test_display_state_400_streak_resets_on_temporary_failure():
     state.client = MagicMock(unique_id=SERIAL)
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         new_callable=AsyncMock,
         side_effect=[(400, None), (503, None), (400, None), (503, None), (400, None)],
     ):
@@ -542,7 +548,9 @@ def test_schedule_display_reload_once():
     }
     hass = MagicMock()
 
-    with patch("custom_components.alexa_media.display.async_call_later") as later:
+    with patch(
+        "custom_components.alexa_media_secure.display.async_call_later"
+    ) as later:
         _schedule_display_reload(hass, account_dict)
         _schedule_display_reload(hass, account_dict)
 
@@ -560,7 +568,9 @@ def test_display_reload_callback_reloads_entry():
     reload_entry = MagicMock(disabled_by=None)
     hass.config_entries.async_get_entry.return_value = reload_entry
 
-    with patch("custom_components.alexa_media.display.async_call_later") as later:
+    with patch(
+        "custom_components.alexa_media_secure.display.async_call_later"
+    ) as later:
         _schedule_display_reload(hass, account_dict)
         callback = later.call_args.args[2]
         callback(None)
@@ -578,7 +588,9 @@ def test_display_reload_callback_refunds_disabled_entry():
     hass = MagicMock()
     hass.config_entries.async_get_entry.return_value = MagicMock(disabled_by="user")
 
-    with patch("custom_components.alexa_media.display.async_call_later") as later:
+    with patch(
+        "custom_components.alexa_media_secure.display.async_call_later"
+    ) as later:
         _schedule_display_reload(hass, account_dict)
         assert account_dict["_display_reload_budget"]["entry"] == 1
         callback = later.call_args.args[2]
@@ -597,7 +609,9 @@ def test_display_reload_callback_skips_removed_entry():
     hass = MagicMock()
     hass.config_entries.async_get_entry.return_value = None
 
-    with patch("custom_components.alexa_media.display.async_call_later") as later:
+    with patch(
+        "custom_components.alexa_media_secure.display.async_call_later"
+    ) as later:
         _schedule_display_reload(hass, account_dict)
         callback = later.call_args.args[2]
         callback(None)
@@ -615,12 +629,12 @@ async def test_transient_probe_failure_schedules_reload():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_probe_display_settings",
+            "custom_components.alexa_media_secure.display.async_probe_display_settings",
             new_callable=AsyncMock,
             return_value=({}, True),
         ),
         patch(
-            "custom_components.alexa_media.display._schedule_display_reload"
+            "custom_components.alexa_media_secure.display._schedule_display_reload"
         ) as schedule,
     ):
         state = await async_get_display_state(
@@ -645,7 +659,7 @@ async def test_display_state_set_ignores_unsupported_setting():
     state.client = MagicMock(unique_id=SERIAL)
 
     with patch(
-        "custom_components.alexa_media.display.async_set_device_setting",
+        "custom_components.alexa_media_secure.display.async_set_device_setting",
         new_callable=AsyncMock,
     ) as setter:
         assert not await state.async_set(SETTING_BRIGHTNESS, 50)
@@ -685,7 +699,7 @@ async def test_display_state_set_waiting_for_lock_rejects_after_stop():
     lock.waiter_started.clear()
 
     with patch(
-        "custom_components.alexa_media.display.async_set_device_setting",
+        "custom_components.alexa_media_secure.display.async_set_device_setting",
         new_callable=AsyncMock,
     ) as setter:
         task = asyncio.create_task(state.async_set(SETTING_BRIGHTNESS, 50))
@@ -714,7 +728,7 @@ async def test_display_state_refresh_waiting_for_lock_stops_before_reads():
     lock.waiter_started.clear()
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         new_callable=AsyncMock,
     ) as getter:
         task = asyncio.create_task(state.async_refresh())
@@ -748,7 +762,7 @@ async def test_display_state_stop_cancels_tracked_refresh():
             raise
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         side_effect=_get,
     ):
         task = asyncio.create_task(state._tracked_refresh())
@@ -815,7 +829,7 @@ async def test_display_state_set_stopped_during_put_keeps_cache():
         return True
 
     with patch(
-        "custom_components.alexa_media.display.async_set_device_setting",
+        "custom_components.alexa_media_secure.display.async_set_device_setting",
         side_effect=_set,
     ):
         assert await state.async_set(SETTING_BRIGHTNESS, 75)
@@ -875,10 +889,10 @@ async def test_display_state_refresh_logs_read_exception():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             side_effect=_get,
         ),
-        patch("custom_components.alexa_media.display._LOGGER.debug") as debug,
+        patch("custom_components.alexa_media_secure.display._LOGGER.debug") as debug,
     ):
         await state.async_refresh()
 
@@ -912,11 +926,13 @@ async def test_display_state_set_times_out_on_refresh():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_set_device_setting",
+            "custom_components.alexa_media_secure.display.async_set_device_setting",
             new_callable=AsyncMock,
             return_value=False,
         ),
-        patch("custom_components.alexa_media.display.DISPLAY_REFRESH_TIMEOUT", 0.01),
+        patch(
+            "custom_components.alexa_media_secure.display.DISPLAY_REFRESH_TIMEOUT", 0.01
+        ),
     ):
         assert not await state.async_set(SETTING_DISPLAY_POWER, "OFF")
 
@@ -937,7 +953,7 @@ async def test_display_state_start_is_idempotent():
     state.client = MagicMock(unique_id=SERIAL)
 
     with patch(
-        "custom_components.alexa_media.display.async_track_time_interval"
+        "custom_components.alexa_media_secure.display.async_track_time_interval"
     ) as track:
         await state.async_start()
         await state.async_start()
@@ -958,7 +974,7 @@ async def test_display_state_refresh_without_supported_settings():
     state.client = MagicMock(unique_id=SERIAL)
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         new_callable=AsyncMock,
     ) as getter:
         await state.async_refresh()
@@ -972,7 +988,7 @@ async def test_display_state_set_updates_cache():
     state = _state()
 
     with patch(
-        "custom_components.alexa_media.display.async_set_device_setting",
+        "custom_components.alexa_media_secure.display.async_set_device_setting",
         new_callable=AsyncMock,
         return_value=True,
     ):
@@ -988,7 +1004,7 @@ async def test_display_state_set_refreshes_on_failure():
     state.async_refresh = AsyncMock()
 
     with patch(
-        "custom_components.alexa_media.display.async_set_device_setting",
+        "custom_components.alexa_media_secure.display.async_set_device_setting",
         new_callable=AsyncMock,
         return_value=False,
     ):
@@ -1004,7 +1020,7 @@ async def test_display_state_set_refreshes_on_exception():
     state.async_refresh = AsyncMock()
 
     with patch(
-        "custom_components.alexa_media.display.async_set_device_setting",
+        "custom_components.alexa_media_secure.display.async_set_device_setting",
         new_callable=AsyncMock,
         side_effect=RuntimeError("network down"),
     ):
@@ -1111,7 +1127,7 @@ async def test_display_brightness_entity_set():
 @pytest.mark.asyncio
 async def test_switch_setup_creates_display_entities():
     """The switch platform creates display switches for display models."""
-    from custom_components.alexa_media.switch import async_setup_platform
+    from custom_components.alexa_media_secure.switch import async_setup_platform
 
     client = MagicMock()
     client.unique_id = SERIAL
@@ -1146,7 +1162,7 @@ async def test_switch_setup_creates_display_entities():
 
     add = MagicMock()
     with patch(
-        "custom_components.alexa_media.display.async_probe_display_settings",
+        "custom_components.alexa_media_secure.display.async_probe_display_settings",
         new_callable=AsyncMock,
         return_value=(
             {
@@ -1174,7 +1190,7 @@ async def test_switch_setup_creates_display_entities():
 @pytest.mark.parametrize("device_type", [SHOW_8_GEN2, DOT_TYPE])
 async def test_switch_setup_skips_unsupported_display(device_type):
     """Any media player that rejects every setting gets no display switches."""
-    from custom_components.alexa_media.switch import async_setup_platform
+    from custom_components.alexa_media_secure.switch import async_setup_platform
 
     client = MagicMock()
     client.unique_id = SERIAL
@@ -1209,12 +1225,12 @@ async def test_switch_setup_skips_unsupported_display(device_type):
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_probe_display_settings",
+            "custom_components.alexa_media_secure.display.async_probe_display_settings",
             new_callable=AsyncMock,
             return_value=({}, False),
         ) as probe,
         patch(
-            "custom_components.alexa_media.switch.add_devices",
+            "custom_components.alexa_media_secure.switch.add_devices",
             new_callable=AsyncMock,
             return_value=True,
         ),
@@ -1233,7 +1249,7 @@ async def test_switch_setup_skips_unsupported_display(device_type):
 @pytest.mark.asyncio
 async def test_number_setup_creates_display_brightness():
     """The number platform creates brightness for display models."""
-    from custom_components.alexa_media.number import async_setup_platform
+    from custom_components.alexa_media_secure.number import async_setup_platform
 
     client = MagicMock()
     client.unique_id = SERIAL
@@ -1269,12 +1285,12 @@ async def test_number_setup_creates_display_brightness():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_probe_display_settings",
+            "custom_components.alexa_media_secure.display.async_probe_display_settings",
             new_callable=AsyncMock,
             return_value=({SETTING_BRIGHTNESS: 50}, False),
         ) as probe,
         patch(
-            "custom_components.alexa_media.number.add_devices",
+            "custom_components.alexa_media_secure.number.add_devices",
             side_effect=_add,
         ),
     ):
@@ -1293,7 +1309,7 @@ async def test_number_setup_creates_display_brightness():
 @pytest.mark.asyncio
 async def test_number_setup_skips_unsupported_display():
     """A model that rejects brightness gets no number entity."""
-    from custom_components.alexa_media.number import async_setup_platform
+    from custom_components.alexa_media_secure.number import async_setup_platform
 
     client = MagicMock()
     client.unique_id = SERIAL
@@ -1322,12 +1338,12 @@ async def test_number_setup_skips_unsupported_display():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_probe_display_settings",
+            "custom_components.alexa_media_secure.display.async_probe_display_settings",
             new_callable=AsyncMock,
             return_value=({SETTING_DISPLAY_POWER: "ON"}, False),
         ) as probe,
         patch(
-            "custom_components.alexa_media.number.add_devices",
+            "custom_components.alexa_media_secure.number.add_devices",
             new_callable=AsyncMock,
             return_value=True,
         ),
@@ -1344,7 +1360,7 @@ async def test_number_setup_skips_unsupported_display():
 @pytest.mark.asyncio
 async def test_number_setup_skips_missing_client_without_blocking_volumes():
     """A missing display client must not block ready notification volumes."""
-    from custom_components.alexa_media.number import (
+    from custom_components.alexa_media_secure.number import (
         AlexaNotificationVolume,
         async_setup_platform,
     )
@@ -1386,12 +1402,12 @@ async def test_number_setup_skips_missing_client_without_blocking_volumes():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_probe_display_settings",
+            "custom_components.alexa_media_secure.display.async_probe_display_settings",
             new_callable=AsyncMock,
             return_value=({SETTING_BRIGHTNESS: 50}, False),
         ),
         patch(
-            "custom_components.alexa_media.number.add_devices",
+            "custom_components.alexa_media_secure.number.add_devices",
             side_effect=_add,
         ),
     ):
@@ -1406,7 +1422,7 @@ async def test_number_setup_skips_missing_client_without_blocking_volumes():
 @pytest.mark.asyncio
 async def test_number_setup_ignores_retired_display_state():
     """A state retired by unload is not turned into a brightness entity."""
-    from custom_components.alexa_media.number import async_setup_platform
+    from custom_components.alexa_media_secure.number import async_setup_platform
 
     client = MagicMock()
     client.unique_id = SERIAL
@@ -1441,12 +1457,12 @@ async def test_number_setup_ignores_retired_display_state():
 
     with (
         patch(
-            "custom_components.alexa_media.number.async_get_display_state",
+            "custom_components.alexa_media_secure.number.async_get_display_state",
             new_callable=AsyncMock,
             return_value=state,
         ),
         patch(
-            "custom_components.alexa_media.number.add_devices",
+            "custom_components.alexa_media_secure.number.add_devices",
             new_callable=AsyncMock,
             return_value=True,
         ),
@@ -1460,8 +1476,8 @@ async def test_number_setup_ignores_retired_display_state():
 @pytest.mark.asyncio
 async def test_display_retry_stops_when_entry_is_unloaded(monkeypatch):
     """Unload cancels a display retry while it waits in the backoff."""
-    from custom_components.alexa_media import _stop_display_recovery
-    from custom_components.alexa_media.switch import async_setup_entry
+    from custom_components.alexa_media_secure import _stop_display_recovery
+    from custom_components.alexa_media_secure.switch import async_setup_entry
 
     client = MagicMock()
     client.unique_id = SERIAL
@@ -1510,12 +1526,13 @@ async def test_display_retry_stops_when_entry_is_unloaded(monkeypatch):
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_probe_display_settings",
+            "custom_components.alexa_media_secure.display.async_probe_display_settings",
             new_callable=AsyncMock,
             return_value=({SETTING_DISPLAY_POWER: "ON"}, False),
         ),
         patch(
-            "custom_components.alexa_media.switch.DISPLAY_REGISTRATION_RETRY_DELAY", 60
+            "custom_components.alexa_media_secure.switch.DISPLAY_REGISTRATION_RETRY_DELAY",
+            60,
         ),
     ):
         assert await async_setup_entry(hass, entry, add)
@@ -1541,7 +1558,7 @@ async def test_display_state_is_shared_per_device():
     client = MagicMock(unique_id=SERIAL)
 
     with patch(
-        "custom_components.alexa_media.display.async_probe_display_settings",
+        "custom_components.alexa_media_secure.display.async_probe_display_settings",
         new_callable=AsyncMock,
         return_value=({SETTING_BRIGHTNESS: 50}, False),
     ) as probe:
@@ -1567,7 +1584,7 @@ async def test_display_state_caches_unsupported_device():
     account_dict = {"display_states": {}}
 
     with patch(
-        "custom_components.alexa_media.display.async_probe_display_settings",
+        "custom_components.alexa_media_secure.display.async_probe_display_settings",
         new_callable=AsyncMock,
         return_value=({}, False),
     ) as probe:
@@ -1591,7 +1608,7 @@ async def test_transient_probe_failure_is_not_cached_as_unsupported():
     account_dict = {"display_states": {}}
 
     with patch(
-        "custom_components.alexa_media.display.async_probe_display_settings",
+        "custom_components.alexa_media_secure.display.async_probe_display_settings",
         new_callable=AsyncMock,
         return_value=({SETTING_BRIGHTNESS: 50}, True),
     ):
@@ -1610,7 +1627,7 @@ async def test_get_display_state_without_serial():
     account_dict = {"display_states": {}}
 
     with patch(
-        "custom_components.alexa_media.display.async_probe_display_settings",
+        "custom_components.alexa_media_secure.display.async_probe_display_settings",
         new_callable=AsyncMock,
     ) as probe:
         state = await async_get_display_state(
@@ -1638,7 +1655,7 @@ async def test_concurrent_platforms_share_one_display_probe():
         return {SETTING_BRIGHTNESS: 50}, False
 
     with patch(
-        "custom_components.alexa_media.display.async_probe_display_settings",
+        "custom_components.alexa_media_secure.display.async_probe_display_settings",
         side_effect=_probe,
     ) as probe:
         first = asyncio.create_task(
@@ -1674,7 +1691,7 @@ async def test_shared_probe_survives_one_caller_cancel():
         return {SETTING_BRIGHTNESS: 50}, False
 
     with patch(
-        "custom_components.alexa_media.display.async_probe_display_settings",
+        "custom_components.alexa_media_secure.display.async_probe_display_settings",
         side_effect=_probe,
     ):
         first = asyncio.create_task(
@@ -1725,7 +1742,7 @@ async def test_display_probe_concurrency_is_bounded():
     clients = [MagicMock(unique_id=serial) for serial in serials]
 
     with patch(
-        "custom_components.alexa_media.display.async_probe_display_settings",
+        "custom_components.alexa_media_secure.display.async_probe_display_settings",
         side_effect=_probe,
     ):
         states = await asyncio.gather(
@@ -1751,7 +1768,7 @@ async def test_failed_probe_is_not_retried_by_sibling_platform():
     }
 
     with patch(
-        "custom_components.alexa_media.display.async_probe_display_settings",
+        "custom_components.alexa_media_secure.display.async_probe_display_settings",
         new_callable=AsyncMock,
         return_value=({}, True),
     ) as probe:
@@ -1777,7 +1794,7 @@ async def test_reported_show_models_reject_every_setting(device_type):
     device = _device(device_type)
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         new_callable=AsyncMock,
         return_value=(400, None),
     ) as getter:
@@ -1808,7 +1825,7 @@ async def test_dot_with_clock_probe_creates_supported_state():
         )
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         side_effect=_get,
     ):
         state = await async_get_display_state(
@@ -1854,14 +1871,14 @@ async def test_display_entities_receive_shared_state_updates(
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_track_time_interval"
+            "custom_components.alexa_media_secure.display.async_track_time_interval"
         ) as track,
         patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             side_effect=_get,
         ),
         patch(
-            "custom_components.alexa_media.display.async_set_device_setting",
+            "custom_components.alexa_media_secure.display.async_set_device_setting",
             new_callable=AsyncMock,
             return_value=True,
         ),
@@ -1924,11 +1941,11 @@ async def test_probe_treats_throttled_400_as_temporary():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             side_effect=_get_setting,
         ),
         patch(
-            "custom_components.alexa_media.display.DISPLAY_THROTTLE_WATCH_INTERVAL",
+            "custom_components.alexa_media_secure.display.DISPLAY_THROTTLE_WATCH_INTERVAL",
             0.001,
         ),
     ):
@@ -1947,7 +1964,7 @@ async def test_probe_treats_throttled_400_as_temporary():
 async def test_probe_rejects_invalid_brightness():
     """An unparsable 200 is malformed, not a supported value."""
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         new_callable=AsyncMock,
         return_value=(200, "unknown"),
     ):
@@ -1985,11 +2002,11 @@ async def test_display_state_keeps_setting_on_throttled_400():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             side_effect=_get_setting,
         ),
         patch(
-            "custom_components.alexa_media.display.DISPLAY_THROTTLE_WATCH_INTERVAL",
+            "custom_components.alexa_media_secure.display.DISPLAY_THROTTLE_WATCH_INTERVAL",
             0.001,
         ),
     ):
@@ -2025,11 +2042,11 @@ async def test_refresh_after_stop_does_not_report_relogin():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             side_effect=_get,
         ),
         patch(
-            "custom_components.alexa_media.display.report_relogin_required"
+            "custom_components.alexa_media_secure.display.report_relogin_required"
         ) as report,
     ):
         task = asyncio.create_task(state.async_refresh())
@@ -2054,7 +2071,7 @@ async def test_display_state_keeps_last_value_on_invalid_200():
     state.client = MagicMock(unique_id=SERIAL)
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         new_callable=AsyncMock,
         return_value=(200, "unknown"),
     ):
@@ -2078,12 +2095,12 @@ async def test_display_refresh_reports_relogin_on_login_error():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             new_callable=AsyncMock,
             side_effect=AlexapyLoginError("login failed"),
         ),
         patch(
-            "custom_components.alexa_media.display.report_relogin_required"
+            "custom_components.alexa_media_secure.display.report_relogin_required"
         ) as report,
     ):
         await state.async_refresh()
@@ -2111,11 +2128,11 @@ async def test_display_refresh_skips_relogin_if_auth_recovered():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             side_effect=_get,
         ),
         patch(
-            "custom_components.alexa_media.display.report_relogin_required"
+            "custom_components.alexa_media_secure.display.report_relogin_required"
         ) as report,
     ):
         await state.async_refresh()
@@ -2138,7 +2155,9 @@ def test_display_reload_budget_survives_account_recreation():
         "config_entry": MagicMock(entry_id="entry"),
     }
 
-    with patch("custom_components.alexa_media.display.async_call_later") as later:
+    with patch(
+        "custom_components.alexa_media_secure.display.async_call_later"
+    ) as later:
         _schedule_display_reload(hass, first)
         _schedule_display_reload(hass, second)
 
@@ -2150,7 +2169,9 @@ def test_schedule_display_reload_skips_without_pending_probe():
     hass = MagicMock()
     account_dict = {"config_entry": MagicMock(entry_id="entry")}
 
-    with patch("custom_components.alexa_media.display.async_call_later") as later:
+    with patch(
+        "custom_components.alexa_media_secure.display.async_call_later"
+    ) as later:
         _schedule_display_reload(hass, account_dict)
 
     later.assert_not_called()
@@ -2168,7 +2189,7 @@ async def test_unsupported_probe_cancels_pending_reload():
     }
 
     with patch(
-        "custom_components.alexa_media.display.async_probe_display_settings",
+        "custom_components.alexa_media_secure.display.async_probe_display_settings",
         new_callable=AsyncMock,
         return_value=({}, False),
     ):
@@ -2208,7 +2229,9 @@ def test_schedule_display_reload_requires_entry_id():
         "display_probe_pending": {"serial"},
     }
 
-    with patch("custom_components.alexa_media.display.async_call_later") as later:
+    with patch(
+        "custom_components.alexa_media_secure.display.async_call_later"
+    ) as later:
         _schedule_display_reload(hass, account_dict)
 
     later.assert_not_called()
@@ -2250,13 +2273,15 @@ async def test_probe_captures_concurrent_throttle_per_request():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             new_callable=AsyncMock,
             side_effect=fake_get_setting,
         ),
-        patch("custom_components.alexa_media.display.DISPLAY_PROBE_RETRY_DELAY", 0),
         patch(
-            "custom_components.alexa_media.display.DISPLAY_THROTTLE_WATCH_INTERVAL",
+            "custom_components.alexa_media_secure.display.DISPLAY_PROBE_RETRY_DELAY", 0
+        ),
+        patch(
+            "custom_components.alexa_media_secure.display.DISPLAY_THROTTLE_WATCH_INTERVAL",
             0.001,
         ),
     ):
@@ -2318,12 +2343,12 @@ async def test_refresh_captures_concurrent_throttle_per_request():
 
         with (
             patch(
-                "custom_components.alexa_media.display.async_get_device_setting",
+                "custom_components.alexa_media_secure.display.async_get_device_setting",
                 new_callable=AsyncMock,
                 side_effect=fake_get_setting,
             ),
             patch(
-                "custom_components.alexa_media.display.DISPLAY_THROTTLE_WATCH_INTERVAL",
+                "custom_components.alexa_media_secure.display.DISPLAY_THROTTLE_WATCH_INTERVAL",
                 0.001,
             ),
         ):
@@ -2345,12 +2370,12 @@ async def test_initial_probe_reports_relogin_once_and_resets_after_recovery():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             new_callable=AsyncMock,
             side_effect=AlexapyLoginError("login failed"),
         ),
         patch(
-            "custom_components.alexa_media.display.report_relogin_required",
+            "custom_components.alexa_media_secure.display.report_relogin_required",
             return_value=True,
         ) as report,
     ):
@@ -2364,7 +2389,7 @@ async def test_initial_probe_reports_relogin_once_and_resets_after_recovery():
 
         login.status = {"login_successful": True}
         with patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             new_callable=AsyncMock,
             return_value=(200, "ON"),
         ):
@@ -2388,11 +2413,11 @@ async def test_probe_skips_relogin_if_auth_recovered():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             side_effect=_get,
         ),
         patch(
-            "custom_components.alexa_media.display.report_relogin_required"
+            "custom_components.alexa_media_secure.display.report_relogin_required"
         ) as report,
     ):
         values, failed = await async_probe_display_settings(hass, login, _device())
@@ -2411,12 +2436,12 @@ async def test_refresh_does_not_duplicate_probe_relogin_report():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             new_callable=AsyncMock,
             side_effect=AlexapyLoginError("login failed"),
         ),
         patch(
-            "custom_components.alexa_media.display.report_relogin_required",
+            "custom_components.alexa_media_secure.display.report_relogin_required",
             return_value=True,
         ) as report,
     ):
@@ -2444,7 +2469,7 @@ async def test_transient_probe_failure_does_not_clear_relogin_marker():
     login = MagicMock(email=EMAIL)
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         new_callable=AsyncMock,
         return_value=(503, None),
     ):
@@ -2462,7 +2487,7 @@ async def test_auth_recovery_clears_relogin_marker_on_probe():
     login.status = {"login_successful": True}
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         new_callable=AsyncMock,
         return_value=(503, None),
     ):
@@ -2488,7 +2513,7 @@ async def test_auth_recovery_clears_relogin_marker_on_refresh():
     state.client = MagicMock(unique_id=SERIAL)
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         new_callable=AsyncMock,
         return_value=(503, None),
     ):
@@ -2506,7 +2531,7 @@ async def test_successful_probe_clears_relogin_marker():
     login.status = {"login_successful": True}
 
     with patch(
-        "custom_components.alexa_media.display.async_get_device_setting",
+        "custom_components.alexa_media_secure.display.async_get_device_setting",
         new_callable=AsyncMock,
         return_value=(200, "ON"),
     ):
@@ -2530,13 +2555,17 @@ async def test_probe_reports_relogin_before_group_timeout():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             side_effect=_get,
         ),
-        patch("custom_components.alexa_media.display.DISPLAY_PROBE_TIMEOUT", 0.05),
-        patch("custom_components.alexa_media.display.DISPLAY_PROBE_RETRY_DELAY", 0),
         patch(
-            "custom_components.alexa_media.display.report_relogin_required",
+            "custom_components.alexa_media_secure.display.DISPLAY_PROBE_TIMEOUT", 0.05
+        ),
+        patch(
+            "custom_components.alexa_media_secure.display.DISPLAY_PROBE_RETRY_DELAY", 0
+        ),
+        patch(
+            "custom_components.alexa_media_secure.display.report_relogin_required",
             return_value=True,
         ) as report,
     ):
@@ -2561,7 +2590,9 @@ def test_reload_budget_stays_consumed_until_all_devices_recover():
     first = {"config_entry": MagicMock(entry_id="entry")}
     second = {"config_entry": MagicMock(entry_id="entry")}
 
-    with patch("custom_components.alexa_media.display.async_call_later") as later:
+    with patch(
+        "custom_components.alexa_media_secure.display.async_call_later"
+    ) as later:
         entry_state["pending"].update({"A", "B"})
         _schedule_display_reload(hass, first)
         later.assert_called_once()
@@ -2583,7 +2614,7 @@ def test_report_display_relogin_ignores_missing_email():
     login = MagicMock(email=None)
 
     with patch(
-        "custom_components.alexa_media.display.report_relogin_required"
+        "custom_components.alexa_media_secure.display.report_relogin_required"
     ) as report:
         _report_display_relogin(hass, login)
 
@@ -2629,7 +2660,7 @@ async def test_throttle_capture_wins_before_watcher_resumes():
 
     with (
         patch(
-            "custom_components.alexa_media.display.DISPLAY_THROTTLE_WATCH_INTERVAL",
+            "custom_components.alexa_media_secure.display.DISPLAY_THROTTLE_WATCH_INTERVAL",
             60,
         ),
     ):
@@ -2650,10 +2681,12 @@ async def test_probe_timeout_discards_partial_results():
 
     with (
         patch(
-            "custom_components.alexa_media.display.async_get_device_setting",
+            "custom_components.alexa_media_secure.display.async_get_device_setting",
             side_effect=_get,
         ),
-        patch("custom_components.alexa_media.display.DISPLAY_PROBE_TIMEOUT", 0.05),
+        patch(
+            "custom_components.alexa_media_secure.display.DISPLAY_PROBE_TIMEOUT", 0.05
+        ),
     ):
         values, failed = await async_probe_display_settings(
             MagicMock(), MagicMock(), _device()
@@ -2704,7 +2737,7 @@ def test_stale_pending_pruning_keeps_live_devices():
 @pytest.mark.asyncio
 async def test_unload_stops_display_recovery():
     """Unload stops polling and cancels display probes and timers."""
-    from custom_components.alexa_media import async_unload_entry
+    from custom_components.alexa_media_secure import async_unload_entry
 
     display_state = MagicMock()
     probe = MagicMock()
@@ -2728,10 +2761,10 @@ async def test_unload_stops_display_recovery():
     entry = MagicMock(data={"email": EMAIL}, entry_id="entry")
 
     with (
-        patch("custom_components.alexa_media.ALEXA_COMPONENTS", []),
-        patch("custom_components.alexa_media.DEPENDENT_ALEXA_COMPONENTS", []),
+        patch("custom_components.alexa_media_secure.ALEXA_COMPONENTS", []),
+        patch("custom_components.alexa_media_secure.DEPENDENT_ALEXA_COMPONENTS", []),
         patch(
-            "custom_components.alexa_media.close_connections",
+            "custom_components.alexa_media_secure.close_connections",
             new_callable=AsyncMock,
         ),
     ):
@@ -2747,7 +2780,7 @@ async def test_unload_stops_display_recovery():
 @pytest.mark.asyncio
 async def test_unload_missing_account_returns_true():
     """Unload tolerates a setup that never created the account record."""
-    from custom_components.alexa_media import async_unload_entry
+    from custom_components.alexa_media_secure import async_unload_entry
 
     hass = MagicMock()
     hass.data = {DATA_ALEXAMEDIA: {"accounts": {}}}

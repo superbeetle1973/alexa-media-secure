@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.alexa_media.sensor import (
+from custom_components.alexa_media_secure.sensor import (
     AlarmSensor,
     AlexaMediaNotificationSensor,
     TemperatureSensor,
@@ -73,10 +73,11 @@ class TestUpdateRecurringAlarm:
 
         with (
             patch(
-                "custom_components.alexa_media.sensor.dt.now", return_value=future_time
+                "custom_components.alexa_media_secure.sensor.dt.now",
+                return_value=future_time,
             ),
             patch(
-                "custom_components.alexa_media.sensor.RECURRING_PATTERN_ISO_SET",
+                "custom_components.alexa_media_secure.sensor.RECURRING_PATTERN_ISO_SET",
                 {"XXXX-WXX-5": recurrence_fridays_only},
             ),
         ):
@@ -122,10 +123,11 @@ class TestUpdateRecurringAlarm:
 
         with (
             patch(
-                "custom_components.alexa_media.sensor.dt.now", return_value=future_time
+                "custom_components.alexa_media_secure.sensor.dt.now",
+                return_value=future_time,
             ),
             patch(
-                "custom_components.alexa_media.sensor.RECURRING_PATTERN_ISO_SET",
+                "custom_components.alexa_media_secure.sensor.RECURRING_PATTERN_ISO_SET",
                 {"XXXX-WE": weekend_recurrence},
             ),
         ):
@@ -169,10 +171,11 @@ class TestUpdateRecurringAlarm:
 
         with (
             patch(
-                "custom_components.alexa_media.sensor.dt.now", return_value=past_time
+                "custom_components.alexa_media_secure.sensor.dt.now",
+                return_value=past_time,
             ),
             patch(
-                "custom_components.alexa_media.sensor.RECURRING_PATTERN_ISO_SET",
+                "custom_components.alexa_media_secure.sensor.RECURRING_PATTERN_ISO_SET",
                 {"XXXX-WXX-5": recurrence_with_friday},
             ),
         ):
@@ -202,10 +205,11 @@ class TestUpdateRecurringAlarm:
 
         with (
             patch(
-                "custom_components.alexa_media.sensor.dt.now", return_value=future_time
+                "custom_components.alexa_media_secure.sensor.dt.now",
+                return_value=future_time,
             ),
             patch(
-                "custom_components.alexa_media.sensor.RECURRING_PATTERN_ISO_SET",
+                "custom_components.alexa_media_secure.sensor.RECURRING_PATTERN_ISO_SET",
                 {"XXXX-WXX-5": {5}},
             ),
         ):
@@ -234,7 +238,8 @@ class TestUpdateRecurringAlarm:
         future_time = datetime.datetime(2024, 1, 10, 8, 0, 0)
 
         with patch(
-            "custom_components.alexa_media.sensor.dt.now", return_value=future_time
+            "custom_components.alexa_media_secure.sensor.dt.now",
+            return_value=future_time,
         ):
             result = sensor._update_recurring_alarm(value)
 
@@ -262,10 +267,11 @@ class TestUpdateRecurringAlarm:
 
         with (
             patch(
-                "custom_components.alexa_media.sensor.dt.now", return_value=future_time
+                "custom_components.alexa_media_secure.sensor.dt.now",
+                return_value=future_time,
             ),
             patch(
-                "custom_components.alexa_media.sensor.RECURRING_PATTERN_ISO_SET",
+                "custom_components.alexa_media_secure.sensor.RECURRING_PATTERN_ISO_SET",
                 {"XXXX-WXX-5": {5}},
             ),
         ):
@@ -401,11 +407,11 @@ def test_temperature_sensor_update_ignores_impossible_value() -> None:
 
     with (
         patch(
-            "custom_components.alexa_media.sensor.parse_temperature_from_coordinator",
+            "custom_components.alexa_media_secure.sensor.parse_temperature_from_coordinator",
             return_value={"value": -280, "scale": "CELSIUS"},
         ),
         patch(
-            "custom_components.alexa_media.sensor.CoordinatorEntity._handle_coordinator_update"
+            "custom_components.alexa_media_secure.sensor.CoordinatorEntity._handle_coordinator_update"
         ),
     ):
         sensor._handle_coordinator_update()

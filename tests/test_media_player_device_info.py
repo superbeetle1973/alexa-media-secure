@@ -6,7 +6,7 @@ from homeassistant.helpers import device_registry as dr
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.alexa_media.media_player import AlexaClient
+from custom_components.alexa_media_secure.media_player import AlexaClient
 
 
 def make_client(device_type="A3RMGO6LYLH7YN", friendly_name=None):
@@ -71,7 +71,7 @@ def test_model_fallbacks(friendly_name, device_type, model, hardware):
 def test_device_info_preserves_identity_and_versions():
     """Keep generation separate from the model and preserve existing metadata."""
     assert make_client().device_info == {
-        "identifiers": {("alexa_media", "SERIAL")},
+        "identifiers": {("alexa_media_secure", "SERIAL")},
         "name": "Living room",
         "manufacturer": "Amazon",
         "model": "Echo",
@@ -94,7 +94,9 @@ def test_second_account_keeps_registry_identifier():
     client = make_client()
     client._second_account_index = 1
     client._login.email = "test@example.com"
-    assert client.device_info["identifiers"] == {("alexa_media", client.unique_id)}
+    assert client.device_info["identifiers"] == {
+        ("alexa_media_secure", client.unique_id)
+    }
     assert client.device_info["serial_number"] == "SERIAL"
 
 
@@ -104,7 +106,7 @@ async def test_refresh_updates_friendly_name(name, second_account_index, hass):
     """Read fresh inventory metadata, including removal, independently of name."""
     client = make_client()
     client._second_account_index = second_account_index
-    config_entry = MockConfigEntry(domain="alexa_media")
+    config_entry = MockConfigEntry(version=2, domain="alexa_media_secure")
     config_entry.add_to_hass(hass)
     registry = dr.async_get(hass)
     registered = registry.async_get_or_create(
@@ -113,7 +115,7 @@ async def test_refresh_updates_friendly_name(name, second_account_index, hass):
     other_client = make_client()
     other_client._login.email = "other@example.com"
     other_client._second_account_index = 1 - second_account_index
-    other_config_entry = MockConfigEntry(domain="alexa_media")
+    other_config_entry = MockConfigEntry(version=2, domain="alexa_media_secure")
     other_config_entry.add_to_hass(hass)
     other_registered = registry.async_get_or_create(
         config_entry_id=other_config_entry.entry_id, **other_client.device_info

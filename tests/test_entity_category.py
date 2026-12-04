@@ -5,8 +5,8 @@ from unittest.mock import MagicMock
 from homeassistant.helpers.entity import EntityCategory
 import pytest
 
-from custom_components.alexa_media.select import AmazonKidsChildSelect
-from custom_components.alexa_media.switch import (
+from custom_components.alexa_media_secure.select import AmazonKidsChildSelect
+from custom_components.alexa_media_secure.switch import (
     AmazonKidsSwitch,
     DNDSwitch,
     RepeatSwitch,

@@ -5,16 +5,16 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from custom_components.alexa_media import (
+from custom_components.alexa_media_secure import (
     _register_account_device,
     account_device_identifier,
 )
-from custom_components.alexa_media.account_auth import (
+from custom_components.alexa_media_secure.account_auth import (
     publish_authentication,
     subscribe_authentication,
 )
-from custom_components.alexa_media.const import DOMAIN
-from custom_components.alexa_media.sensor import (
+from custom_components.alexa_media_secure.const import DOMAIN
+from custom_components.alexa_media_secure.sensor import (
     AlexaAccountAuthenticationSensor,
     async_setup_entry,
 )
@@ -38,7 +38,9 @@ def test_account_identity_is_stable_and_private():
     assert account_device_identifier(first) != account_device_identifier(second)
     registry = MagicMock()
     hass = MagicMock()
-    with patch("custom_components.alexa_media.dr.async_get", return_value=registry):
+    with patch(
+        "custom_components.alexa_media_secure.dr.async_get", return_value=registry
+    ):
         _register_account_device(hass, first)
         _register_account_device(hass, first)
     assert registry.async_get_or_create.call_count == 2
@@ -87,7 +89,7 @@ async def test_sensor_platform_adds_account_without_echoes():
     hass = SimpleNamespace(data={DOMAIN: {"accounts": {e.data["email"]: a}}})
     add = MagicMock()
     with patch(
-        "custom_components.alexa_media.sensor.async_setup_platform",
+        "custom_components.alexa_media_secure.sensor.async_setup_platform",
         new_callable=AsyncMock,
         return_value=True,
     ):
@@ -106,7 +108,7 @@ async def test_failed_sensor_platform_does_not_mark_account_loaded():
     hass = SimpleNamespace(data={DOMAIN: {"accounts": {e.data["email"]: a}}})
     add = MagicMock()
     with patch(
-        "custom_components.alexa_media.sensor.async_setup_platform",
+        "custom_components.alexa_media_secure.sensor.async_setup_platform",
         new_callable=AsyncMock,
         return_value=False,
     ):

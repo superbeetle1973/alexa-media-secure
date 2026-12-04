@@ -10,8 +10,8 @@ from unittest.mock import MagicMock
 from homeassistant.components.media_player import ATTR_GROUP_MEMBERS
 import pytest
 
-from custom_components.alexa_media.const import DATA_ALEXAMEDIA
-from custom_components.alexa_media.media_player import AlexaClient
+from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
+from custom_components.alexa_media_secure.media_player import AlexaClient
 
 EMAIL = "test@example.com"
 PAIR = "PAIR_SERIAL"

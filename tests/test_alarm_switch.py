@@ -15,9 +15,9 @@ from pytest_homeassistant_custom_component.common import (
     MockEntityPlatform,
 )
 
-from custom_components.alexa_media import switch
-from custom_components.alexa_media.const import DATA_ALEXAMEDIA, DOMAIN
-from custom_components.alexa_media.services import AlexaMediaServices
+from custom_components.alexa_media_secure import switch
+from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA, DOMAIN
+from custom_components.alexa_media_secure.services import AlexaMediaServices
 
 EMAIL = "test@example.com"
 SERIAL = "G090XXXXXXXXXXXX"
@@ -69,7 +69,7 @@ def account_dict(hass):
 
 @pytest.fixture
 def entry(hass):
-    entry = MockConfigEntry(domain=DOMAIN, data={"email": EMAIL})
+    entry = MockConfigEntry(version=2, domain=DOMAIN, data={"email": EMAIL})
     entry.add_to_hass(hass)
     return entry
 

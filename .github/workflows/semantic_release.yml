@@ -87,7 +87,7 @@ jobs:
         run: |
           if [ -d "/tmp/lokalise/locale" ] && [ "$(ls -A /tmp/lokalise/locale 2>/dev/null)" ]; then
             echo "Lokalise translations downloaded successfully, updating translation files..."
-            cp /tmp/lokalise/locale/* /home/runner/work/alexa_media_player/alexa_media_player/custom_components/alexa_media/translations/
+            cp /tmp/lokalise/locale/* ${{ github.workspace }}/custom_components/alexa_media_secure/translations/
           else
             echo "Lokalise download failed or no translations found, proceeding with existing translations..."
           fi
@@ -131,7 +131,7 @@ jobs:
       - name: Commit translation files
         continue-on-error: true
         run: |
-          git add custom_components/alexa_media/translations/*.json
+          git add custom_components/alexa_media_secure/translations/*.json
           git commit -m "docs: update localization" -a
       - name: Python Semantic Release
         id: release
@@ -171,12 +171,12 @@ jobs:
         run: |
           git fetch --tags origin
           git checkout --detach "refs/tags/$RELEASE_TAG"
-      # Pack the alexa_media_player dir as a zip and upload to the release
-      - name: Zip alexa_media dir
+      # Pack the alexa_media_secure_player dir as a zip and upload to the release
+      - name: Zip alexa_media_secure dir
         if: steps.publish.outputs.publish == 'true'
         run: |
-          cd /home/runner/work/alexa_media_player/alexa_media_player/custom_components/alexa_media
-          zip alexa_media.zip -r ./
+          cd ${{ github.workspace }}/custom_components/alexa_media_secure
+          zip alexa_media_secure.zip -r ./
       - name: Set release variable
         if: steps.publish.outputs.publish == 'true'
         env:
@@ -193,8 +193,8 @@ jobs:
         uses: svenstaro/upload-release-action@v1-release
         with:
           repo_token: ${{ secrets.GH_TOKEN }}
-          file: /home/runner/work/alexa_media_player/alexa_media_player/custom_components/alexa_media/alexa_media.zip
-          asset_name: alexa_media.zip
+          file: ${{ github.workspace }}/custom_components/alexa_media_secure/alexa_media_secure.zip
+          asset_name: alexa_media_secure.zip
           tag: ${{ env.release_version }}
           overwrite: true
       - name: Push changes to dev

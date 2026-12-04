@@ -2,9 +2,9 @@
 
 from unittest.mock import MagicMock
 
-from custom_components.alexa_media.binary_sensor import AlexaContact
-from custom_components.alexa_media.light import AlexaLight
-from custom_components.alexa_media.switch import SmartSwitch
+from custom_components.alexa_media_secure.binary_sensor import AlexaContact
+from custom_components.alexa_media_secure.light import AlexaLight
+from custom_components.alexa_media_secure.switch import SmartSwitch
 
 
 def test_light_is_main_entity_of_its_device():
@@ -22,7 +22,7 @@ def test_light_is_main_entity_of_its_device():
     )
 
     assert light.name is None
-    assert light.device_info["identifiers"] == {("alexa_media", "light-1")}
+    assert light.device_info["identifiers"] == {("alexa_media_secure", "light-1")}
     assert light.device_info["name"] == "Desk Lamp"
 
 
@@ -31,7 +31,7 @@ def test_contact_is_main_entity_of_its_device():
     contact = AlexaContact(MagicMock(), {"id": "contact-1", "name": "Back Door"})
 
     assert contact.name is None
-    assert contact.device_info["identifiers"] == {("alexa_media", "contact-1")}
+    assert contact.device_info["identifiers"] == {("alexa_media_secure", "contact-1")}
     assert contact.device_info["name"] == "Back Door"
 
 
@@ -44,5 +44,5 @@ def test_smart_switch_is_main_entity_of_its_device():
     )
 
     assert switch.name is None
-    assert switch.device_info["identifiers"] == {("alexa_media", "switch-1")}
+    assert switch.device_info["identifiers"] == {("alexa_media_secure", "switch-1")}
     assert switch.device_info["name"] == "Coffee Maker"

@@ -237,7 +237,9 @@ def test_real_release_commits_changelog_and_publishes_same_authors(
     repo, old, commits = project
     _, history = runtime_and_history(repo)
     client = client_for({10: user("alice"), 11: user("bob"), 12: None})
-    authors = prepare.collect_authors(history, client, "alandtse", "alexa_media_player")
+    authors = prepare.collect_authors(
+        history, client, "alandtse", "alexa_media_secure_player"
+    )
     prepare.prepare_templates(prepare.TEMPLATE_DIR, authors)
     # Preparing twice overwrites the snapshot; it cannot duplicate attribution.
     prepare.prepare_templates(prepare.TEMPLATE_DIR, authors)
@@ -373,7 +375,9 @@ def test_breaking_change_and_bot_profile(project, monkeypatch):
     )
     prepare.prepare_templates(
         prepare.TEMPLATE_DIR,
-        prepare.collect_authors(history, client, "alandtse", "alexa_media_player"),
+        prepare.collect_authors(
+            history, client, "alandtse", "alexa_media_secure_player"
+        ),
     )
     published, _ = run_release(monkeypatch)
     assert published[0]["tag"] == "v2.0.0"
@@ -421,7 +425,7 @@ def test_excluded_commits_do_not_trigger_author_lookup(project):
     )
     _, history = runtime_and_history(repo)
     client = client_for({10: user("alice"), 11: user("bob")})
-    prepare.collect_authors(history, client, "alandtse", "alexa_media_player")
+    prepare.collect_authors(history, client, "alandtse", "alexa_media_secure_player")
     assert client.get.call_count == 2
 
 
@@ -435,7 +439,7 @@ def test_first_release_stays_masked(project, monkeypatch):
         history,
         client_for({10: user("alice"), 11: user("bob"), 12: None}),
         "alandtse",
-        "alexa_media_player",
+        "alexa_media_secure_player",
     )
     prepare.prepare_templates(prepare.TEMPLATE_DIR, authors)
     published, _ = run_release(monkeypatch)
@@ -466,7 +470,7 @@ def test_noop_release_has_no_side_effects(project, monkeypatch, prepared):
             history,
             client_for({10: user("alice"), 11: user("bob"), 12: None}),
             "alandtse",
-            "alexa_media_player",
+            "alexa_media_secure_player",
         )
         prepare.prepare_templates(prepare.TEMPLATE_DIR, authors)
     head = repo.head.commit.hexsha
