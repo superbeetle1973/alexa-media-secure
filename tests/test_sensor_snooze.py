@@ -9,7 +9,7 @@ sensor does not drop to unknown/off while an alarm is snoozed.
 import datetime
 from unittest.mock import MagicMock, patch
 
-from custom_components.alexa_media.sensor import AlexaMediaNotificationSensor
+from custom_components.alexa_media_secure.sensor import AlexaMediaNotificationSensor
 
 UTC = datetime.timezone.utc
 
@@ -108,7 +108,7 @@ class TestCoerceDatetime:
         """Naive datetimes should be localized using sensor timezone."""
         sensor = _make_alarm_sensor()
         monkeypatch.setattr(
-            "custom_components.alexa_media.sensor.dt.get_time_zone",
+            "custom_components.alexa_media_secure.sensor.dt.get_time_zone",
             lambda _: UTC,
         )
         naive = datetime.datetime(2024, 6, 1, 8, 0)
@@ -138,7 +138,7 @@ class TestNormalizeAlarmSnoozeState:
         value = _alarm_value("ON", alarm_at, snoozed_to=None)
 
         with patch(
-            "custom_components.alexa_media.sensor.dt.now", return_value=self.NOW
+            "custom_components.alexa_media_secure.sensor.dt.now", return_value=self.NOW
         ):
             result = sensor._normalize_alarm_snooze_state(value)
 
@@ -154,7 +154,7 @@ class TestNormalizeAlarmSnoozeState:
         value = _alarm_value("ON", alarm_at, snoozed_to=snooze_until)
 
         with patch(
-            "custom_components.alexa_media.sensor.dt.now", return_value=self.NOW
+            "custom_components.alexa_media_secure.sensor.dt.now", return_value=self.NOW
         ):
             result = sensor._normalize_alarm_snooze_state(value)
 
@@ -170,7 +170,7 @@ class TestNormalizeAlarmSnoozeState:
         value = _alarm_value("SNOOZED", original_alarm, snoozed_to=snooze_until)
 
         with patch(
-            "custom_components.alexa_media.sensor.dt.now", return_value=self.NOW
+            "custom_components.alexa_media_secure.sensor.dt.now", return_value=self.NOW
         ):
             result = sensor._normalize_alarm_snooze_state(value)
 
@@ -190,7 +190,7 @@ class TestNormalizeAlarmSnoozeState:
         value = _alarm_value("SNOOZED", alarm_at, snoozed_to=None)
 
         with patch(
-            "custom_components.alexa_media.sensor.dt.now", return_value=self.NOW
+            "custom_components.alexa_media_secure.sensor.dt.now", return_value=self.NOW
         ):
             result = sensor._normalize_alarm_snooze_state(value)
 
@@ -211,7 +211,7 @@ class TestNormalizeAlarmSnoozeState:
         value = _alarm_value("SNOOZED", original_alarm, snoozed_to=expired_snooze)
 
         with patch(
-            "custom_components.alexa_media.sensor.dt.now", return_value=self.NOW
+            "custom_components.alexa_media_secure.sensor.dt.now", return_value=self.NOW
         ):
             result = sensor._normalize_alarm_snooze_state(value)
 
@@ -227,7 +227,7 @@ class TestNormalizeAlarmSnoozeState:
         value = _alarm_value("SNOOZED", alarm_at)
 
         with patch(
-            "custom_components.alexa_media.sensor.dt.now", return_value=self.NOW
+            "custom_components.alexa_media_secure.sensor.dt.now", return_value=self.NOW
         ):
             result = sensor._normalize_alarm_snooze_state(value)
 

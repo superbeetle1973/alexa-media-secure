@@ -5,9 +5,10 @@ Tests the notification service using pytest-homeassistant-custom-component.
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from custom_components.alexa_media.const import DATA_ALEXAMEDIA
-from custom_components.alexa_media.notify import AlexaNotificationService
 import pytest
+
+from custom_components.alexa_media_secure.const import DATA_ALEXAMEDIA
+from custom_components.alexa_media_secure.notify import AlexaNotificationService
 
 # =============================================================================
 # Tests for AlexaNotificationService.devices property
@@ -109,8 +110,10 @@ class TestNotifyDevicesProperty:
         """Test devices returns media players when accounts exist."""
         mock_player_1 = MagicMock()
         mock_player_1.name = "Living Room Echo"
+        mock_player_1.device_name = "Living Room Echo"
         mock_player_2 = MagicMock()
         mock_player_2.name = "Kitchen Echo"
+        mock_player_2.device_name = "Kitchen Echo"
 
         service = self._create_service(
             {
@@ -222,7 +225,7 @@ class TestAsyncSendMessageGroupExpansion:
 
     def _create_service(self, hass: MagicMock):
         """Instantiate AlexaNotificationService without calling __init__."""
-        from custom_components.alexa_media.notify import AlexaNotificationService
+        from custom_components.alexa_media_secure.notify import AlexaNotificationService
 
         service = object.__new__(AlexaNotificationService)
         service.hass = hass
@@ -242,7 +245,7 @@ class TestAsyncSendMessageGroupExpansion:
         service = self._create_service(hass)
 
         with patch(
-            "custom_components.alexa_media.notify.expand_entity_ids",
+            "custom_components.alexa_media_secure.notify.expand_entity_ids",
             return_value=["media_player.echo1"],
         ):
             await service.async_send_message(
@@ -261,7 +264,7 @@ class TestAsyncSendMessageGroupExpansion:
         service = self._create_service(hass)
 
         with patch(
-            "custom_components.alexa_media.notify.expand_entity_ids",
+            "custom_components.alexa_media_secure.notify.expand_entity_ids",
             return_value=[],
         ):
             await service.async_send_message(
@@ -286,7 +289,7 @@ class TestAsyncSendMessageGroupExpansion:
         json_target = json.dumps(["media_player.echo1", "media_player.echo2"])
 
         with patch(
-            "custom_components.alexa_media.notify.expand_entity_ids",
+            "custom_components.alexa_media_secure.notify.expand_entity_ids",
             return_value=[],
         ):
             await service.async_send_message(
@@ -315,7 +318,7 @@ class TestAsyncSendMessageGroupExpansion:
         dict_target = {"entity_id": "media_player.echo1"}
 
         with patch(
-            "custom_components.alexa_media.notify.expand_entity_ids",
+            "custom_components.alexa_media_secure.notify.expand_entity_ids",
             return_value=[],
         ):
             await service.async_send_message("hello", **{"target": [dict_target]})
@@ -331,7 +334,7 @@ class TestAsyncSendMessageGroupExpansion:
         service = self._create_service(hass)
 
         with patch(
-            "custom_components.alexa_media.notify.expand_entity_ids",
+            "custom_components.alexa_media_secure.notify.expand_entity_ids",
             return_value=[],
         ):
             await service.async_send_message("hello", **{"target": [42]})
@@ -355,7 +358,7 @@ class TestAsyncSendMessageGroupExpansion:
         # code, ``processed_targets += "echo1"`` would produce
         # ``["e", "c", "h", "o", "1"]``.
         with patch(
-            "custom_components.alexa_media.notify.expand_entity_ids",
+            "custom_components.alexa_media_secure.notify.expand_entity_ids",
             return_value=[],
         ):
             await service.async_send_message("hello", **{"target": ['"echo1"']})
@@ -382,7 +385,7 @@ class TestAsyncSendMessageGroupExpansion:
         service = self._create_service(hass)
 
         with patch(
-            "custom_components.alexa_media.notify.expand_entity_ids",
+            "custom_components.alexa_media_secure.notify.expand_entity_ids",
             return_value=[],
         ):
             await service.async_send_message(
@@ -409,7 +412,7 @@ class TestAsyncSendMessageGroupExpansion:
         service = self._create_service(hass)
 
         with patch(
-            "custom_components.alexa_media.notify.expand_entity_ids",
+            "custom_components.alexa_media_secure.notify.expand_entity_ids",
             return_value=[],
         ):
             await service.async_send_message(
@@ -439,7 +442,7 @@ class TestAsyncSendMessageGroupExpansion:
         service = self._create_service(hass)
 
         with patch(
-            "custom_components.alexa_media.notify.expand_entity_ids",
+            "custom_components.alexa_media_secure.notify.expand_entity_ids",
             return_value=[],
         ):
             await service.async_send_message(
@@ -462,7 +465,7 @@ class TestAsyncSendMessageGroupExpansion:
         service = self._create_service(hass)
 
         with patch(
-            "custom_components.alexa_media.notify.expand_entity_ids",
+            "custom_components.alexa_media_secure.notify.expand_entity_ids",
             return_value=[],
         ):
             await service.async_send_message(
@@ -484,13 +487,13 @@ class TestAsyncSendMessageGroupExpansion:
 
         This is the PRIMARY regression test for PR #3446. Prior to this fix,
         group.* targets were not handled and silently passed through without
-        expansion, so notify.alexa_media failed to reach group members.
+        expansion, so notify.alexa_media_secure failed to reach group members.
         """
         hass = self._make_hass()
         service = self._create_service(hass)
 
         with patch(
-            "custom_components.alexa_media.notify.expand_entity_ids",
+            "custom_components.alexa_media_secure.notify.expand_entity_ids",
             return_value=["media_player.echo1", "media_player.echo2"],
         ) as mock_expand:
             await service.async_send_message(
@@ -512,7 +515,7 @@ class TestAsyncSendMessageGroupExpansion:
         service = self._create_service(hass)
 
         with patch(
-            "custom_components.alexa_media.notify.expand_entity_ids",
+            "custom_components.alexa_media_secure.notify.expand_entity_ids",
             side_effect=ValueError("invalid group"),
         ):
             await service.async_send_message("hello", **{"target": ["group.bad_group"]})
@@ -531,7 +534,7 @@ class TestAsyncSendMessageGroupExpansion:
         service = self._create_service(hass)
 
         with patch(
-            "custom_components.alexa_media.notify.expand_entity_ids",
+            "custom_components.alexa_media_secure.notify.expand_entity_ids",
             return_value=["media_player.echo1"],
         ):
             await service.async_send_message(
@@ -554,7 +557,7 @@ class TestAsyncSendMessageGroupExpansion:
         service = self._create_service(hass)
 
         with patch(
-            "custom_components.alexa_media.notify.expand_entity_ids",
+            "custom_components.alexa_media_secure.notify.expand_entity_ids",
             return_value=[],
         ):
             await service.async_send_message(
@@ -573,7 +576,7 @@ class TestAsyncSendMessageGroupExpansion:
         service = self._create_service(hass)
 
         with patch(
-            "custom_components.alexa_media.notify.expand_entity_ids",
+            "custom_components.alexa_media_secure.notify.expand_entity_ids",
             return_value=[],
         ):
             await service.async_send_message(
@@ -603,7 +606,7 @@ class TestAsyncSendMessageGroupExpansion:
             return entity_ids
 
         with patch(
-            "custom_components.alexa_media.notify.expand_entity_ids",
+            "custom_components.alexa_media_secure.notify.expand_entity_ids",
             side_effect=_expand,
         ):
             await service.async_send_message(
